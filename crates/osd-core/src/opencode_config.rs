@@ -676,6 +676,111 @@ pub fn set_api_key_ref(existing: &str, provider: &str) -> Option<String> {
     serde_json::to_string_pretty(&root).ok()
 }
 
+// ---- medical imaging service ------------------------------------------------
+//
+// A second model service, stored under the top-level `medical` key. The app owns
+// this block: nothing in OpenCode reads it, the runtime reads it to inject the
+// environment the `cxr_analyze` tool needs. Verified against the pinned runtime
+// 1.19.4 — an unknown top-level key is accepted (dropped from the in-memory
+// config, left intact when OpenCode rewrites the file), so the block survives.
+//
+// The key itself is never written: `medical.apiKey` holds
+// `{env:MEDAGENT_MEDICAL_API_KEY}` and the value lives in the OS credential
+// store under `MEDICAL_KEY_ID`, which the sidecar's environment supplies.
+
+/// Top-level config key.
+pub const MEDICAL_SECTION: &str = "medical";
+/// Credential-store id for the medical service key.
+pub const MEDICAL_KEY_ID: &str = "medical";
+/// The variable `runtime/tools/cxr_analyze.ts` reads for the service address.
+pub const MEDICAL_URL_VAR: &str = "MEDAGENT_MEDICAL_API_URL";
+/// The variable the same tool reads for the key.
+pub const MEDICAL_KEY_VAR: &str = "MEDAGENT_MEDICAL_API_KEY";
+
+/// The configured service address, without a trailing slash.
+pub fn medical_base_url(existing: &str) -> Option<String> {
+    let root = read_config(existing)?;
+    let url = root
+        .get(MEDICAL_SECTION)?
+        .get("baseUrl")?
+        .as_str()?
+        .trim()
+        .trim_end_matches('/');
+    (!url.is_empty()).then(|| url.to_string())
+}
+
+/// `(credential id, env var)` when the config references the medical key.
+///
+/// Shaped like `provider_env_refs` so the sidecar environment builder can treat
+/// both the same way. Empty when the block is absent or holds no reference.
+pub fn medical_env_refs(existing: &str) -> Vec<(String, String)> {
+    let Some(root) = read_config(existing) else {
+        return Vec::new();
+    };
+    let value = root
+        .get(MEDICAL_SECTION)
+        .and_then(|m| m.get("apiKey"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    let Some(var) = value
+        .strip_prefix("{env:")
+        .and_then(|v| v.strip_suffix('}'))
+        .map(str::trim)
+    else {
+        return Vec::new();
+    };
+    if var.is_empty() {
+        return Vec::new();
+    }
+    vec![(MEDICAL_KEY_ID.to_string(), var.to_string())]
+}
+
+/// Write the medical service block. `base_url` loses its trailing slash (the
+/// tool appends `/api/v1/analyze`); `key_ref` is the `{env:…}` placeholder, or
+/// None when no key is stored. Empty address with no key removes the block.
+pub fn merge_medical(
+    existing: &str,
+    base_url: &str,
+    key_ref: Option<&str>,
+) -> Result<String, String> {
+    let mut root: Value = if existing.trim().is_empty() {
+        json!({})
+    } else {
+        parse_config(existing).map_err(|e| format!("invalid existing config: {e}"))?
+    };
+    if !root.is_object() {
+        root = json!({});
+    }
+    let base = base_url.trim().trim_end_matches('/');
+    let obj = root.as_object_mut().unwrap();
+
+    if base.is_empty() && key_ref.is_none() {
+        obj.remove(MEDICAL_SECTION);
+        return serde_json::to_string_pretty(&root).map_err(|e| e.to_string());
+    }
+
+    let section = obj.entry(MEDICAL_SECTION).or_insert_with(|| json!({}));
+    if !section.is_object() {
+        *section = json!({});
+    }
+    let sobj = section.as_object_mut().unwrap();
+    if base.is_empty() {
+        sobj.remove("baseUrl");
+    } else {
+        sobj.insert("baseUrl".to_string(), json!(base));
+    }
+    match key_ref {
+        Some(r) => {
+            sobj.insert("apiKey".to_string(), json!(r));
+        }
+        None => {
+            sobj.remove("apiKey");
+        }
+    }
+    serde_json::to_string_pretty(&root).map_err(|e| e.to_string())
+}
+
 /// Literal connector keys under `mcp.<server>.environment`, limited to the
 /// variables this app knows carry a credential: `(server, variable, key)`.
 /// Everything else in an environment block is the user's own configuration and
@@ -1620,6 +1725,50 @@ mod tests {
             )]
         );
         assert!(provider_env_refs("{}").is_empty());
+    }
+
+    #[test]
+    fn the_medical_block_round_trips_and_leaves_everything_else_alone() {
+        let existing = r#"{"model":"a/b","provider":{"x":{"options":{"apiKey":"sk"}}}}"#;
+        let out = merge_medical(
+            existing,
+            "http://10.14.6.11:8000/",
+            Some("{env:MEDAGENT_MEDICAL_API_KEY}"),
+        )
+        .expect("parses");
+        let v: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["medical"]["baseUrl"], "http://10.14.6.11:8000", "trailing slash is dropped");
+        assert_eq!(v["medical"]["apiKey"], "{env:MEDAGENT_MEDICAL_API_KEY}");
+        assert_eq!(v["model"], "a/b", "unrelated keys survive");
+        assert_eq!(v["provider"]["x"]["options"]["apiKey"], "sk");
+        assert_eq!(medical_base_url(&out).as_deref(), Some("http://10.14.6.11:8000"));
+        assert_eq!(
+            medical_env_refs(&out),
+            vec![("medical".to_string(), "MEDAGENT_MEDICAL_API_KEY".to_string())]
+        );
+
+        // Saving an address after the key exists keeps the key reference.
+        let out2 = merge_medical(&out, "http://h:9000", Some("{env:MEDAGENT_MEDICAL_API_KEY}")).unwrap();
+        let v2: Value = serde_json::from_str(&out2).unwrap();
+        assert_eq!(v2["medical"]["baseUrl"], "http://h:9000");
+        assert_eq!(v2["medical"]["apiKey"], "{env:MEDAGENT_MEDICAL_API_KEY}");
+
+        // Clearing removes the block but not the rest of the config.
+        let cleared = merge_medical(&out2, "", None).unwrap();
+        let v3: Value = serde_json::from_str(&cleared).unwrap();
+        assert!(v3.get("medical").is_none());
+        assert_eq!(v3["model"], "a/b");
+        assert!(medical_base_url(&cleared).is_none());
+        assert!(medical_env_refs(&cleared).is_empty());
+    }
+
+    #[test]
+    fn a_medical_block_without_a_reference_yields_no_env_pair() {
+        // A literal key here must never be mistaken for a stored one: this
+        // block is only ever written with a `{env:}` reference.
+        let config = r#"{"medical":{"baseUrl":"http://h:8000","apiKey":"sk-literal"}}"#;
+        assert!(medical_env_refs(config).is_empty());
+        assert_eq!(medical_base_url(config).as_deref(), Some("http://h:8000"));
     }
 
     #[test]

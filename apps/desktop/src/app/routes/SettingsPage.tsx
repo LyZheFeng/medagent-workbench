@@ -82,6 +82,7 @@ import { UserBrowserCard } from "@/components/settings/UserBrowserCard";
 import { ModelBrowser } from "@/components/settings/ModelBrowser";
 import { fallbackDefaultModel, flattenModelOptions } from "@/components/settings/modelCatalog";
 import { ProviderManagerCard } from "@/components/settings/ProviderManagerCard";
+import { MedicalImagingCard } from "@/components/settings/MedicalImagingCard";
 import { AgentModelsCard } from "@/components/settings/AgentModelsCard";
 import { MemoryCard } from "@/components/settings/MemoryCard";
 import { Row, Section, Switch } from "@/components/settings/Section";
@@ -1584,6 +1585,11 @@ function SettingsPageContent() {
           )}
         </ProviderManagerCard>
         )}
+
+        {/* ---- Medical imaging: a second model service ----
+             Separate from the providers above: those supply the model that
+             writes the answer, this one reads the film. */}
+        {section === "agents" && isTauri && <MedicalImagingCard />}
 
         {/* ---- One model per agent (a fast reviewer, a strong main agent) ----
              After Providers on purpose: those supply the models these rows pick

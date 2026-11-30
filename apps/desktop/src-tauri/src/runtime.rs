@@ -267,6 +267,27 @@ pub fn forget_provider_key(provider: String) -> Result<(), String> {
     osd_core::secrets::forget(&provider)
 }
 
+// ---- medical imaging service ------------------------------------------------
+
+/// Where the medical model service is and whether a key is stored. The key
+/// itself never leaves the OS credential store.
+#[tauri::command(async)]
+pub fn get_medical_service(app: AppHandle) -> Result<osd_core::runtime::MedicalService, String> {
+    osd_core::runtime::medical_service(&env_of(&app))
+}
+
+/// Save the address/key and restart the sidecar so `cxr_analyze` sees the new
+/// environment. A blank key keeps the stored one.
+#[tauri::command(async)]
+pub fn set_medical_service(app: AppHandle, base_url: String, api_key: String) -> Result<(), String> {
+    osd_core::runtime::set_medical_service(&env_of(&app), base_url, api_key)
+}
+
+#[tauri::command(async)]
+pub fn clear_medical_service(app: AppHandle) -> Result<(), String> {
+    osd_core::runtime::clear_medical_service(&env_of(&app))
+}
+
 #[tauri::command]
 pub fn get_approval_mode(app: AppHandle) -> Result<String, String> {
     osd_core::runtime::get_approval_mode(&env_of(&app))

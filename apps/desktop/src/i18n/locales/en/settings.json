@@ -193,6 +193,26 @@
     "fieldModels": "Models",
     "fieldContext": "Context window"
   },
+  "medical": {
+    "title": "Medical imaging model",
+    "hint": "Address of the chest X-ray model. Once set, the agent can analyse chest films in the workspace; the image goes only to that address, never into the language model.",
+    "fieldUrl": "Service address",
+    "fieldKey": "API key",
+    "keyStored": "Stored; leave blank to keep it",
+    "keyHintPlaceholder": "Paste the API key",
+    "urlPlaceholder": "http://10.14.6.11:8000",
+    "test": "Test connection",
+    "testing": "Testing…",
+    "save": "Save",
+    "saving": "Saving…",
+    "remove": "Remove",
+    "removing": "Removing…",
+    "connected": "{{classes}} classes · {{model}} · thresholds calibrated",
+    "connectedUncalibrated": "{{classes}} classes · {{model}} · thresholds not calibrated",
+    "limitations": "Limits",
+    "note": "Saving the address is the consent: from then on every analysis uploads that image to this address. The language model receives probabilities and limits only, never the image; without a key the image tool reports that it is not configured.",
+    "probeFailed": "Could not reach that address"
+  },
   "mcp": {
     "title": "MCP servers",
     "hint": "Extra tools for the agent (Model Context Protocol) — e.g. a Jupyter or browser MCP",

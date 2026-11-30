@@ -15,6 +15,20 @@ pub async fn probe_endpoint_models(
     .map_err(|e| format!("model probe task failed: {e}"))?
 }
 
+/// Ask a medical imaging service what it can do, for the "test connection"
+/// button. Blocking HTTP, so it runs off the UI thread; the service's
+/// capabilities endpoint is unauthenticated by contract.
+#[tauri::command]
+pub async fn probe_medical_service(
+    base_url: String,
+) -> Result<osd_core::model_probe::MedicalCapabilities, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        osd_core::model_probe::probe_medical_service(&base_url)
+    })
+    .await
+    .map_err(|e| format!("medical service probe failed: {e}"))?
+}
+
 // The model catalog: status is a cheap local read; refresh downloads (up to
 // two minutes); apply may restart the runtime. All off the UI thread.
 use osd_core::model_catalog::{ApplyOutcome, CatalogStatus};

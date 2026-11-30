@@ -193,6 +193,26 @@
     "fieldModels": "Modelos",
     "fieldContext": "Ventana de contexto"
   },
+  "medical": {
+    "title": "Modelo de imagen médica",
+    "hint": "Dirección del modelo de radiografía de tórax. Una vez configurada, el agente puede analizar radiografías del espacio de trabajo; la imagen solo se envía a esa dirección, nunca al modelo de lenguaje.",
+    "fieldUrl": "Dirección del servicio",
+    "fieldKey": "Clave de API",
+    "keyStored": "Guardada; déjalo vacío para conservarla",
+    "keyHintPlaceholder": "Pega la clave de API",
+    "urlPlaceholder": "http://10.14.6.11:8000",
+    "test": "Probar conexión",
+    "testing": "Probando…",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "remove": "Quitar",
+    "removing": "Quitando…",
+    "connected": "{{classes}} clases · {{model}} · umbrales calibrados",
+    "connectedUncalibrated": "{{classes}} clases · {{model}} · umbrales sin calibrar",
+    "limitations": "Límites",
+    "note": "Guardar la dirección es el consentimiento: desde entonces cada análisis sube esa imagen a esta dirección. El modelo de lenguaje solo recibe probabilidades y límites, nunca la imagen; sin clave, la herramienta de imagen avisa de que no está configurada.",
+    "probeFailed": "No se pudo alcanzar esa dirección"
+  },
   "mcp": {
     "title": "Servidores MCP",
     "hint": "Herramientas adicionales para el agente (Model Context Protocol) — p. ej., un MCP de Jupyter o del navegador",

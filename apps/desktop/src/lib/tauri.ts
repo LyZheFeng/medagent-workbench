@@ -1366,3 +1366,52 @@ export async function forgetProviderKey(provider: string): Promise<void> {
   const { invoke } = await import("@tauri-apps/api/core");
   await invoke("forget_provider_key", { provider });
 }
+
+/** What the medical imaging card shows. The key itself is never returned. */
+export interface MedicalServiceInfo {
+  baseUrl: string;
+  hasKey: boolean;
+}
+
+/** What a medical imaging service says it can do (`GET /api/v1/capabilities`). */
+export interface MedicalCapabilities {
+  model: string | null;
+  classes: number;
+  calibrated: boolean;
+  limitations: string[];
+  disclaimer: string;
+}
+
+export async function getMedicalService(): Promise<MedicalServiceInfo> {
+  if (!isTauri) return { baseUrl: "", hasKey: false };
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<MedicalServiceInfo>("get_medical_service");
+}
+
+/**
+ * Save the medical service address and key. The key goes to the OS credential
+ * store; the config only keeps `{env:MEDAGENT_MEDICAL_API_KEY}`. An empty key
+ * keeps the one already stored. Restarts the sidecar so `cxr_analyze` sees it.
+ */
+export async function setMedicalService(baseUrl: string, apiKey: string): Promise<void> {
+  if (!isTauri) throw new Error("saving the medical service needs the desktop app");
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("set_medical_service", { baseUrl, apiKey });
+}
+
+/** Drop the stored key and the config block. */
+export async function clearMedicalService(): Promise<void> {
+  if (!isTauri) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("clear_medical_service");
+}
+
+/**
+ * Ask the service what it supports. Runs in Rust because the webview's `fetch`
+ * is subject to CORS, which the service does not enable.
+ */
+export async function probeMedicalService(baseUrl: string): Promise<MedicalCapabilities> {
+  if (!isTauri) throw new Error("probing the medical service needs the desktop app");
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<MedicalCapabilities>("probe_medical_service", { baseUrl });
+}

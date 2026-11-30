@@ -192,6 +192,26 @@
     "fieldModels": "モデル",
     "fieldContext": "コンテキスト長"
   },
+  "medical": {
+    "title": "医用画像モデル",
+    "hint": "胸部X線モデルの接続先です。設定すると、エージェントがワークスペース内の胸部X線を解析できます。画像はこのアドレスにのみ送信され、言語モデルには渡りません。",
+    "fieldUrl": "サービスアドレス",
+    "fieldKey": "APIキー",
+    "keyStored": "保存済み。空欄のままにすると保持されます",
+    "keyHintPlaceholder": "APIキーを貼り付け",
+    "urlPlaceholder": "http://10.14.6.11:8000",
+    "test": "接続をテスト",
+    "testing": "テスト中…",
+    "save": "保存",
+    "saving": "保存中…",
+    "remove": "削除",
+    "removing": "削除中…",
+    "connected": "{{classes}} クラス · {{model}} · しきい値は較正済み",
+    "connectedUncalibrated": "{{classes}} クラス · {{model}} · しきい値は未較正",
+    "limitations": "適用範囲",
+    "note": "アドレスを保存することが同意になります。以降の解析では、その画像がこのアドレスにアップロードされます。言語モデルが受け取るのは確率と適用範囲のみで、画像は渡りません。キーがない場合、画像ツールは未設定であると報告します。",
+    "probeFailed": "このアドレスに接続できません"
+  },
   "mcp": {
     "title": "MCP サーバー",
     "hint": "エージェント向けの追加ツール（Model Context Protocol）— 例: Jupyter やブラウザの MCP",

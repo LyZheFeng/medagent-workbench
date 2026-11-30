@@ -193,6 +193,26 @@
     "fieldModels": "Modèles",
     "fieldContext": "Fenêtre de contexte"
   },
+  "medical": {
+    "title": "Modèle d'imagerie médicale",
+    "hint": "Adresse du modèle de radiographie thoracique. Une fois renseignée, l'agent peut analyser les clichés de l'espace de travail ; l'image ne part que vers cette adresse, jamais vers le modèle de langage.",
+    "fieldUrl": "Adresse du service",
+    "fieldKey": "Clé d'API",
+    "keyStored": "Enregistrée ; laisser vide pour la conserver",
+    "keyHintPlaceholder": "Collez la clé d'API",
+    "urlPlaceholder": "http://10.14.6.11:8000",
+    "test": "Tester la connexion",
+    "testing": "Test en cours…",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "remove": "Supprimer",
+    "removing": "Suppression…",
+    "connected": "{{classes}} classes · {{model}} · seuils calibrés",
+    "connectedUncalibrated": "{{classes}} classes · {{model}} · seuils non calibrés",
+    "limitations": "Limites",
+    "note": "Enregistrer l'adresse vaut consentement : chaque analyse enverra ensuite l'image à cette adresse. Le modèle de langage ne reçoit que des probabilités et des limites, jamais l'image ; sans clé, l'outil d'imagerie signale qu'il n'est pas configuré.",
+    "probeFailed": "Adresse injoignable"
+  },
   "mcp": {
     "title": "Serveurs MCP",
     "hint": "Outils supplémentaires pour l'agent (Model Context Protocol) — p. ex. un MCP Jupyter ou navigateur",

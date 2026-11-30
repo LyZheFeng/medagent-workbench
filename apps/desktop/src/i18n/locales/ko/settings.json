@@ -192,6 +192,26 @@
     "fieldModels": "모델",
     "fieldContext": "컨텍스트 창"
   },
+  "medical": {
+    "title": "의료 영상 모델",
+    "hint": "흉부 X선 모델의 주소입니다. 설정하면 에이전트가 작업 공간의 흉부 X선을 분석할 수 있습니다. 이미지는 이 주소로만 전송되며 언어 모델에는 전달되지 않습니다.",
+    "fieldUrl": "서비스 주소",
+    "fieldKey": "API 키",
+    "keyStored": "저장됨. 비워 두면 그대로 유지됩니다",
+    "keyHintPlaceholder": "API 키를 붙여넣으세요",
+    "urlPlaceholder": "http://10.14.6.11:8000",
+    "test": "연결 테스트",
+    "testing": "테스트 중…",
+    "save": "저장",
+    "saving": "저장 중…",
+    "remove": "제거",
+    "removing": "제거 중…",
+    "connected": "{{classes}}개 클래스 · {{model}} · 임계값 보정됨",
+    "connectedUncalibrated": "{{classes}}개 클래스 · {{model}} · 임계값 미보정",
+    "limitations": "적용 범위",
+    "note": "주소를 저장하는 것이 동의입니다. 이후 분석마다 해당 이미지가 이 주소로 업로드됩니다. 언어 모델은 확률과 적용 범위만 받고 이미지는 받지 않습니다. 키가 없으면 이미지 도구가 설정되지 않았다고 알립니다.",
+    "probeFailed": "이 주소에 연결할 수 없습니다"
+  },
   "mcp": {
     "title": "MCP 서버",
     "hint": "에이전트를 위한 추가 도구 (Model Context Protocol) — 예: Jupyter 또는 브라우저 MCP",

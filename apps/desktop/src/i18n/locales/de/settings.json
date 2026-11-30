@@ -193,6 +193,26 @@
     "fieldModels": "Modelle",
     "fieldContext": "Kontextfenster"
   },
+  "medical": {
+    "title": "Medizinisches Bildgebungsmodell",
+    "hint": "Adresse des Thorax-Röntgenmodells. Danach kann der Agent Röntgenbilder im Arbeitsbereich analysieren; das Bild geht nur an diese Adresse, nie an das Sprachmodell.",
+    "fieldUrl": "Dienstadresse",
+    "fieldKey": "API-Schlüssel",
+    "keyStored": "Gespeichert; leer lassen, um ihn zu behalten",
+    "keyHintPlaceholder": "API-Schlüssel einfügen",
+    "urlPlaceholder": "http://10.14.6.11:8000",
+    "test": "Verbindung testen",
+    "testing": "Wird getestet…",
+    "save": "Speichern",
+    "saving": "Wird gespeichert…",
+    "remove": "Entfernen",
+    "removing": "Wird entfernt…",
+    "connected": "{{classes}} Klassen · {{model}} · Schwellen kalibriert",
+    "connectedUncalibrated": "{{classes}} Klassen · {{model}} · Schwellen nicht kalibriert",
+    "limitations": "Grenzen",
+    "note": "Die Adresse zu speichern ist die Zustimmung: Jede Analyse lädt dieses Bild anschließend an diese Adresse hoch. Das Sprachmodell erhält nur Wahrscheinlichkeiten und Grenzen, nie das Bild; ohne Schlüssel meldet das Bildwerkzeug, dass es nicht konfiguriert ist.",
+    "probeFailed": "Diese Adresse ist nicht erreichbar"
+  },
   "mcp": {
     "title": "MCP-Server",
     "hint": "Zusätzliche Werkzeuge für den Agenten (Model Context Protocol) — z. B. ein Jupyter- oder Browser-MCP",

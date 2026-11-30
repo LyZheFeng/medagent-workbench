@@ -195,6 +195,89 @@ fn probe_anthropic(base: &str, api_key: Option<&str>) -> Result<Vec<ProbedModel>
     parse_openai_models(&body)
 }
 
+/// Capabilities of a medical imaging service, as the settings card needs them.
+/// Probed from Rust because the webview's `fetch` is subject to CORS, which the
+/// service does not opt into (same reason as the model probe above).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MedicalCapabilities {
+    /// Classifier name from `/api/v1/models`, when the service reports one.
+    pub model: Option<String>,
+    /// Number of labels in `/api/v1/capabilities`.
+    pub classes: usize,
+    /// Whether the per-class thresholds were calibrated against a real set.
+    pub calibrated: bool,
+    pub limitations: Vec<String>,
+    pub disclaimer: String,
+}
+
+/// An address the tool could actually call. Rejects anything that is not HTTP(S)
+/// so a typo cannot become a `file://` read when the service is probed.
+pub fn probe_medical_service(base_url: &str) -> Result<MedicalCapabilities, String> {
+    let base = base_url.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return Err("Service address is empty".into());
+    }
+    if !(base.starts_with("http://") || base.starts_with("https://")) {
+        return Err("Service address must start with http:// or https://".into());
+    }
+    let client = client(base)?;
+    let caps_body = client
+        .get(format!("{base}/api/v1/capabilities"))
+        .send()
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| format!("could not reach {base}: {e}"))?
+        .text()
+        .map_err(|e| format!("could not read the answer from {base}: {e}"))?;
+    let caps: serde_json::Value = serde_json::from_str(&caps_body).map_err(|e| {
+        format!("{base} did not answer with the medical service contract: {e}")
+    })?;
+
+    // The contract's anchor: a label list. Anything else (a chat endpoint, a
+    // web page, a different service on the port) is refused rather than shown
+    // as "connected".
+    let Some(labels) = caps.get("labels").and_then(|l| l.as_array()) else {
+        return Err(format!(
+            "{base} answers, but not with the medical imaging contract (no `labels` in /api/v1/capabilities)"
+        ));
+    };
+
+    // The model name is informational — a service that omits /models still works.
+    let model = client
+        .get(format!("{base}/api/v1/models"))
+        .send()
+        .ok()
+        .and_then(|r| r.error_for_status().ok())
+        .and_then(|r| r.text().ok())
+        .and_then(|body| serde_json::from_str::<serde_json::Value>(&body).ok())
+        .and_then(|v| {
+            v.get("classifier")?
+                .get("name")?
+                .as_str()
+                .map(str::to_string)
+        });
+
+    Ok(MedicalCapabilities {
+        model,
+        classes: labels.len(),
+        calibrated: caps
+            .get("thresholds")
+            .and_then(|t| t.get("calibrated"))
+            .and_then(|c| c.as_bool())
+            .unwrap_or(false),
+        limitations: caps
+            .get("limitations")
+            .and_then(|l| l.as_array())
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .unwrap_or_default(),
+        disclaimer: caps
+            .get("disclaimer")
+            .and_then(|d| d.as_str())
+            .unwrap_or("")
+            .to_string(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -331,6 +414,48 @@ mod tests {
         let (base, _h) = serve(vec![("/models", "<!doctype html>".to_string())]);
         let err = probe(&base, None, "openai").unwrap_err();
         assert!(err.starts_with("model list was not JSON"), "{err}");
+    }
+
+    #[test]
+    fn a_medical_service_probe_reads_classes_and_limits() {
+        let (base, _h) = serve(vec![
+            (
+                "/api/v1/capabilities",
+                serde_json::json!({
+                    "supported": ["chest_xray_frontal"],
+                    "labels": [{"label": "Atelectasis"}, {"label": "Effusion"}],
+                    "thresholds": {"calibrated": true},
+                    "limitations": ["仅支持正位胸片"],
+                    "disclaimer": "仅供科研参考"
+                })
+                .to_string(),
+            ),
+            (
+                "/api/v1/models",
+                serde_json::json!({"classifier": {"name": "torchxrayvision-resnet50"}}).to_string(),
+            ),
+        ]);
+        let caps = probe_medical_service(&format!("{base}/")).unwrap();
+        assert_eq!(caps.classes, 2);
+        assert!(caps.calibrated);
+        assert_eq!(caps.model.as_deref(), Some("torchxrayvision-resnet50"));
+        assert_eq!(caps.limitations, vec!["仅支持正位胸片"]);
+        assert_eq!(caps.disclaimer, "仅供科研参考");
+    }
+
+    #[test]
+    fn a_service_without_the_contract_is_refused() {
+        // The port answers (a proxy page, another API) — but not as a medical
+        // service, so the card must not claim it is connected.
+        let (base, _h) = serve(vec![("/api/v1/capabilities", r#"{"status":"ok"}"#.to_string())]);
+        let err = probe_medical_service(&base).unwrap_err();
+        assert!(err.contains("no `labels`"), "{err}");
+    }
+
+    #[test]
+    fn a_medical_service_probe_refuses_non_http_addresses() {
+        assert!(probe_medical_service("").is_err());
+        assert!(probe_medical_service("file:///etc/passwd").is_err());
     }
 }
 
