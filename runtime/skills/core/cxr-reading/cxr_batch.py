@@ -6,7 +6,7 @@ for a batch: it spends a model round-trip per image, fills the context with 20
 tool results, and the model can quietly merge or skip rows. Here the loop is
 deterministic, the model only explains the CSV afterwards.
 
-    python cxr_batch.py <folder> [--out result.csv] [--top-k 16]
+    python cxr_batch.py <folder> [--out result.csv] [--top-k 18]
 
 Environment (injected into the sidecar by the workbench):
     MEDAGENT_MEDICAL_API_URL   e.g. http://10.14.6.11:8000
@@ -127,7 +127,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Batch chest-film scoring")
     ap.add_argument("folder")
     ap.add_argument("--out", default=None, help="CSV path (default: <folder>/cxr-results.csv)")
-    ap.add_argument("--top-k", type=int, default=16)
+    ap.add_argument("--top-k", type=int, default=18)
     ap.add_argument("--timeout", type=float, default=30.0)
     ap.add_argument("--recursive", action="store_true")
     args = ap.parse_args()

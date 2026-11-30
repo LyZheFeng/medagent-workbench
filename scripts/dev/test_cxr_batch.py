@@ -50,7 +50,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "positives": [{"zh": "心脏增大", "p": 0.339, "thr": 0.05}],
             "near_threshold": [{"zh": "胸腔积液", "p": 0.2135, "thr": 0.214}],
             "unreliable_classes": ["肺炎"],
-            "coverage": {"n_classes": 16, "note": "仅覆盖 16 类征象"},
+            "coverage": {
+                "n_classes": 16,
+                "note": "模型共 18 个输出通道，其中 2 个无训练权重、不参与判定；实际覆盖 16 类征象。",
+            },
             "model": {"classifier": "resnet50-res512-all"},
             "thresholds_view": "unknown",
             "thresholds_note": "影像未带体位信息（PNG/JPEG/TIFF 无 DICOM 头），已按 PA 与 AP 两套阈值中较严的一个判定",

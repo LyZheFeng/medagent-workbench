@@ -118,6 +118,10 @@ function toCompact(raw: any): Record<string, unknown> {
     positives,
     near_threshold: near,
     unreliable_classes: unreliable,
+    // Distinct from "unreliable": too few positives in the evaluation set to
+    // estimate sensitivity at all. Kept as its own list so the agent can say
+    // why a class cannot be read, rather than calling it low-sensitivity.
+    insufficient_sample_classes: raw?.insufficient_sample_classes ?? [],
     coverage_note:
       raw?.coverage?.note ??
       `仅覆盖 ${nClasses || 16} 类征象；肺栓塞、早期肺癌、间质性肺病早期不在范围内。`,
@@ -162,7 +166,7 @@ async function appendRecord(entry: Record<string, unknown>): Promise<string | nu
 
 export default tool({
   description:
-    "分析一张胸部 X 光正位片，返回 16 类影像学征象的概率、判定阈值与能力边界。" +
+    "分析一张胸部 X 光正位片，返回模型 18 个输出通道中 16 类有效征象的概率、判定阈值与能力边界。" +
     "仅适用于正位胸片；不适用于侧位片、超声、CT、MRI。" +
     "已知片子是正位（AP）还是后前位（PA）时传 view；用户不知道就用默认 unknown，不要猜。" +
     "返回值为概率提示，不是诊断——必须按 cxr-reading 技能转述，并原文转达 coverage_note 与 disclaimer。",
@@ -208,7 +212,9 @@ export default tool({
 
     const form = new FormData();
     form.append("file", new Blob([bytes], { type: kind.mime }), `${basename(path)}`);
-    form.append("top_k", "16");
+    // Ask for every output channel; the service returns only the valid ones, so
+// this never truncates a class just because its probability is low.
+    form.append("top_k", "18");
     form.append("with_report", "false");
     const view = args.view ?? "unknown";
     form.append("view", view);
@@ -282,6 +288,7 @@ export default tool({
       positives: compact.positives,
       near_threshold: compact.near_threshold,
       unreliable_classes: compact.unreliable_classes,
+      insufficient_sample_classes: compact.insufficient_sample_classes,
     });
     return JSON.stringify(record ? { ...compact, record } : compact);
   },
