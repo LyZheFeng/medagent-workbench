@@ -23,9 +23,28 @@ description: Use when the user points at a chest X-ray file in the workspace and
 ## 强制流程
 
 1. 定位文件：用工作区相对路径；不确定时先列目录确认，不要猜文件名。
-2. 调用 `cxr_analyze`，`image_path` 传该路径。一次只传一张。
+2. 调用 `cxr_analyze`，`image_path` 传该路径。一次只传一张；`view` 按下一节的规则给，不确定就留默认 `unknown`。
 3. 按下面的规则组织语言，`coverage_note` 与 `disclaimer` 必须原文出现。
 4. 需要可复现记录时，把 `request_id`、`model`、`analyzed_at` 一并写出。
+
+## 体位（view）与何时该问
+
+模型按体位各标定一套判定阈值，AP 与 PA 差别明显。体位只有两个来源，都必须如实交代：
+
+- **DICOM 文件自带** `ViewPosition`：服务直接读，`view` 留默认即可。
+- **用户明确告知**：PNG / JPEG / TIFF 读不出体位，用户若知道这是正位（AP）还是后前位（PA），在调用时传 `view: "PA"` 或 `"AP"`。
+
+**该问的时候问一句，不要猜：**
+
+- 文件是 PNG / JPEG / TIFF（DICOM 能自己读，不必问）；
+- 用户关心的是「有没有某个征象」这类会被阈值翻转的问题，而不是泛泛描述；
+- 用户是影像来源方（自己拍的、自己整理的数据集），确实可能知道。
+
+一句话即可：「这张片子是正位（AP）还是后前位（PA）？不确定的话我按未知体位处理（判定会更保守）。」用户说不确定、或不回答，就用 `unknown`，不要追问第二次。
+
+**禁止自己推断体位。** 不要根据图像外形、锁骨走向、肩胛骨位置、文件名或数据集命名去猜 AP/PA——这些都不是证据，猜错会让整套阈值用错。
+
+调用返回里的 `thresholds_view_source` 说明这个体位从哪来：`dicom`（文件声明）/ `request`（你传的参数）/ `unknown`（都没有）。转述时不要说成「文件记录了体位」。若返回的 `warnings` 提到体位冲突（DICOM 与传入参数不一致），必须原文转达该警告。
 
 **只有一条通往影像结论的路：`cxr_analyze` 的返回。** 文件是不是空的、像不像、像素值多少，都由服务判定；你没有第二个入口。即使问题只是「这张图是什么」「这张图能用吗」，只要目标是工作区里的影像文件，也先调用工具。
 
@@ -49,7 +68,7 @@ description: Use when the user points at a chest X-ray file in the workspace and
 7. **不要自己数类别。** 不要写「其它 15 类」「其余 16 类」这类数字——`positives` 只有几项，很容易数错总数。概括写「其余类别未超过判定阈值」。
 8. **阈值随体位变，必须交代。** 服务按体位各标定一套阈值（AP 与 PA 差异明显）。
    - 返回里有 `thresholds_note`，是服务写好的确定性说明（用了哪套阈值、为什么）。**原文转述它**，不要自己推断体位、也不要改写。
-   - `thresholds_view` 是 `AP` / `PA`：该片是 DICOM 且读到了体位，用对应一套。
+   - `thresholds_view` 是 `AP` / `PA`：用了对应一套。看 `thresholds_view_source` 区分来源——`dicom` 是文件声明的体位，`request` 是调用方（你，基于用户告知）指定的。
    - `thresholds_view` 是 `unknown`：片子读不出体位（PNG/JPEG/TIFF），服务用了两套里**较严**的阈值。
    - 不要在回答里给出「统一阈值」的说法——没有统一的一套。
 
@@ -82,6 +101,8 @@ description: Use when the user points at a chest X-ray file in the workspace and
 | 建议抗感染治疗 | （删除）超出工具能力，应由临床医生结合病史与检查判断 |
 | 确诊 / 排除 / 可诊断 | 提示 / 考虑 / 建议结合临床 |
 | 阈值统一为 0.188 | 阈值按体位分别标定，该片用的是 <AP/PA/unknown> 一套 |
+| 看图像应该是 PA 片 | 用户没有说明体位——先问一句；不知道就传 unknown 并按未知体位转述 |
+| 文件记录体位为 PA | 阈值按 PA 标定（调用方指定体位）——以 `thresholds_view_source` 为准 |
 
 ## 批量处理
 

@@ -127,6 +127,10 @@ function toCompact(raw: any): Record<string, unknown> {
     request_id: raw?.request_id ?? null,
     model: raw?.model?.classifier ?? raw?.model_versions?.classifier ?? null,
     thresholds_view: raw?.thresholds_view ?? null,
+    // Where the view came from: "dicom" (read from the file), "request" (the
+    // caller passed it) or "unknown". Without it, a PA result on a PNG would
+    // read as if the file had declared its view.
+    thresholds_view_source: raw?.thresholds_view_source ?? null,
     // The service states which threshold set was applied (and why) in one
     // sentence; the agent relays it instead of inferring the view itself.
     thresholds_note: raw?.thresholds_note ?? null,
@@ -154,6 +158,7 @@ export default tool({
   description:
     "分析一张胸部 X 光正位片，返回 16 类影像学征象的概率、判定阈值与能力边界。" +
     "仅适用于正位胸片；不适用于侧位片、超声、CT、MRI。" +
+    "已知片子是正位（AP）还是后前位（PA）时传 view；用户不知道就用默认 unknown，不要猜。" +
     "返回值为概率提示，不是诊断——必须按 cxr-reading 技能转述，并原文转达 coverage_note 与 disclaimer。",
   args: {
     image_path: tool.schema
@@ -164,6 +169,13 @@ export default tool({
       .string()
       .optional()
       .describe("可选临床提示（例如用户说的症状），仅作为文本随图上传，不参与判读"),
+    view: tool.schema
+      .enum(["unknown", "PA", "AP"])
+      .default("unknown")
+      .describe(
+        "体位：unknown（默认，按 PA/AP 两套阈值中较严的一个）/ PA（后前位）/ AP（正位）。" +
+          "仅当用户明确告知或 DICOM 已声明时才传具体值；不确定就保持 unknown",
+      ),
   },
   async execute(args) {
     if (!BASE || !KEY) throw new Error(NOT_CONFIGURED);
@@ -192,6 +204,8 @@ export default tool({
     form.append("file", new Blob([bytes], { type: kind.mime }), `${basename(path)}`);
     form.append("top_k", "16");
     form.append("with_report", "false");
+    const view = args.view ?? "unknown";
+    form.append("view", view);
     if (args.clinical_hint) form.append("clinical_hint", args.clinical_hint);
 
     const ctrl = new AbortController();
@@ -251,7 +265,9 @@ export default tool({
       service: BASE,
       request_id: compact.request_id,
       model: compact.model,
+      view,
       thresholds_view: compact.thresholds_view,
+      thresholds_view_source: compact.thresholds_view_source,
       thresholds_note: compact.thresholds_note,
       quality: compact.quality,
       positives: compact.positives,
