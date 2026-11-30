@@ -128,4 +128,4 @@ python cxr_batch.py <文件夹> --out <文件夹>/cxr-results.csv
 
 ## 可复现记录
 
-每次分析成功，工具会在工作区追加一行 `.openscience/cxr-analyses.jsonl`（图片路径、sha256、服务地址、`request_id`、模型、阈值体位、质量分、阳性/临界/不可靠），批量脚本也写同一个文件。用户问"这次分析能不能复现"时，指这个文件，不要自己另写一份记录。
+每次分析成功，工具会在工作区追加一行 `.openscience/cxr-analyses.jsonl`（图片路径、sha256、服务地址、`request_id`、模型、`service_version`、`thresholds_sha256`、`weights`、阈值体位、质量分、阳性/临界/不可靠），批量脚本也写同一个文件。`thresholds_sha256` 变了，说明这次结论不是同一套阈值算出来的——复现时要连它一起核对。用户问"这次分析能不能复现"时，指这个文件，不要自己另写一份记录。

@@ -126,6 +126,12 @@ function toCompact(raw: any): Record<string, unknown> {
       "本结果为人工智能模型输出的概率提示，仅供科研与教学参考，不构成诊断。",
     request_id: raw?.request_id ?? null,
     model: raw?.model?.classifier ?? raw?.model_versions?.classifier ?? null,
+    // Provenance of the judgement: which code, which threshold files, which
+    // weights. The record file keeps these so two analyses of one image can be
+    // told apart when the service changed underneath them.
+    service_version: raw?.service_version ?? null,
+    thresholds_sha256: raw?.thresholds_sha256 ?? null,
+    weights: raw?.weights ?? null,
     thresholds_view: raw?.thresholds_view ?? null,
     // Where the view came from: "dicom" (read from the file), "request" (the
     // caller passed it) or "unknown". Without it, a PA result on a PNG would
@@ -265,6 +271,9 @@ export default tool({
       service: BASE,
       request_id: compact.request_id,
       model: compact.model,
+      service_version: compact.service_version,
+      thresholds_sha256: compact.thresholds_sha256,
+      weights: compact.weights,
       view,
       thresholds_view: compact.thresholds_view,
       thresholds_view_source: compact.thresholds_view_source,
