@@ -32,6 +32,16 @@ if (typeof window !== "undefined") {
     })) as unknown as typeof window.matchMedia;
   }
 
+  // jsdom has no canvas, so `getContext` logs a stack trace ("Not implemented")
+  // and returns null. FitsView and AnomalyMapView call it on mount and already
+  // cope with the null; the only effect of the log was ~40 lines of fake-looking
+  // stack traces around a passing suite. Return the same null, quietly.
+  if (typeof HTMLCanvasElement !== "undefined") {
+    HTMLCanvasElement.prototype.getContext = function getContext() {
+      return null;
+    } as unknown as typeof HTMLCanvasElement.prototype.getContext;
+  }
+
   // Web Storage stub. jsdom (25) under Node (>=25) exposes window.localStorage
   // but its methods are not functions, so reads at module init — e.g. the theme
   // and runtime stores — throw "getItem is not a function". Shim an in-memory
@@ -84,3 +94,15 @@ if (typeof Range !== "undefined") {
 // top-of-file `import "@/i18n"` is hoisted above the shim and crashes under
 // jsdom 25 / Node 25 where `window.localStorage.getItem` is not yet a function.
 await import("@/i18n");
+
+// Query timeouts under load, not under logic. The default is 1000 ms; on a cold
+// run that also pays esbuild transforms and jsdom setup, the whole suite was
+// measured 4x slower (import 12.9 s against 1.9 s warm) and a `findByText` that
+// was about to succeed expired first -- FilePreviewInspector's "inspect a
+// too-large file" flaked exactly that way while its sibling assertions passed.
+// 5 s keeps the assertion (the element must appear) and only stops the clock
+// from deciding the outcome. A genuinely missing element still fails, 4 s later.
+if (typeof window !== "undefined") {
+  const { configure } = await import("@testing-library/react");
+  configure({ asyncUtilTimeout: 5000 });
+}

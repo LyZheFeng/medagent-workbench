@@ -31,6 +31,12 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     css: false,
+    // A cold run on a loaded machine has measured 4x slower than a warm one
+    // (12.9 s import against 1.9 s). The default 5 s test timeout then decides
+    // the result, not the assertion. 15 s is still an order of magnitude above
+    // the warm cost of any test here, so a hang is still caught as a hang.
+    testTimeout: 15000,
+    hookTimeout: 15000,
     // `--expose-gc` so a test can prove a retained string was actually released
     // rather than asserting the shape of the code that releases it. Only the
     // computer-use serve channel needs it today; it costs nothing elsewhere.
