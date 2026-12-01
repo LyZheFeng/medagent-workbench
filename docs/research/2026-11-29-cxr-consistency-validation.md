@@ -318,6 +318,7 @@ B 可降级为"有时间再做"。
 | 2026-12-01 | **V-8 完成**：四个质量档（q95/85/70/50）× 2,581 张，L1 全部通过（链路在 JPEG 上正确），与 PNG 基线的距离单调上升：q95 最大 0.086、124 处判定翻转（0.30%），q50 最大 0.573、1,140 处（2.76%）。质量闸不识别压缩伪影：q50 的翻转全部来自 200 响应。见 §4.2 与报告 §5.2 |
 | 2026-12-01 | **外部 DICOM 抽测第一轮 + 工程债，服务 0.2.1 → 0.2.2**：79 个厂商文件里 12 个压缩传输语法（JPEG-LS / JPEG 无损 / 损坏的 JPEG2000）把 HTTP 打成 500，已修为干净 400（12 → 0）；同轮给缓存加上限（4096；一次 9 格验证曾让 23,229 条常驻）、audit 按 32 MB 轮转、新增不依赖大数据的单元测试。0.2.1→0.2.2 成功路径经 `png_regression` 960/960 与一格 DICOM 复验确认未变 |
 | 2026-12-01 | **检查类型准入闸（服务 0.2.3）**：外部文件抽测的第二轮发现，进入推理的 8 个厂商文件里 5 个是 CT/MR/SEG/RTDOSE——产品边界只写在提示里，服务端从不执行。新增 `UnsupportedModality`（CT/MR/US/PT/NM/XA/RF/MG/IO/BMD/SEG/RTDOSE），未写 `Modality` 或 CR/DX/OT 放行；响应 400 `UNSUPPORTED_MODALITY`。79 个文件：1 进推理、31 按类型拒绝、47 按可解码性拒绝、0 个 500。signed 16 位仍在"不覆盖"（偏差 0.520），设闸会误伤负值导出的合法胸片。安全项（capabilities 鉴权、TLS）有意不做，理由见报告 §7 |
+| 2026-12-01 | **字段语义与文档（服务 0.2.4 → 0.2.5）**，均由"用户读错"触发，非功能新增：① `coverage_note` 补"不提供位置、范围或单双侧判断"（0.2.4）；② `thresholds.calibrated` 拆为 `calibrated_scope: thresholds` + `probability_calibrated: false`——原写法紧挨着"概率非校准"这条限制，会被读成概率已校准；③ `confidence` 改名 `score_band`（原值只是 `p ≥ 0.8 → high`，未验证类别同样显示 high），并在 `capabilities.score_band_note` 写明"不代表可信度"；④ 报告生成模块默认关闭：实测 0.2.4 会把英文思维链当正文返回，并在分类判 5 项阳性（肺炎 0.82）的片子上写 "no evidence of pneumonia"，耗时 47.9 s vs 95 ms；`capabilities.report` 返回 `{enabled:false, available:false, reason}`。阈值未动（`855cd4e2…`），L1/V-7/V-8 结论不受影响 |
 
 ---
 
