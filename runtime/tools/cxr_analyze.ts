@@ -119,6 +119,10 @@ function toCompact(raw: any): Record<string, unknown> {
     // (V-8: every one of its 1,140 decision flips came back as a 200 with an
     // acceptable score), so the score cannot carry this.
     compression: raw?.compression ?? null,
+    // Storage format. Signed 16-bit DICOMs are accepted on purpose (rejecting every
+    // one would refuse legitimate vendor exports), so the response has to say when
+    // the scale is not the unsigned one the service assumes.
+    pixel_format: raw?.pixel_format ?? null,
     positives,
     near_threshold: near,
     unreliable_classes: unreliable,
