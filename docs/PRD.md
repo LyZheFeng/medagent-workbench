@@ -244,6 +244,48 @@ v1 reviewer does basic checks: citations exist; DOI / PMID / arXiv IDs are
 well-formed; figures have generating code; tables have source data; reports include
 limitations; no untraced artifacts; no steps the agent claims but never ran.
 
+### 5.2 Medical fork: chest X-ray analysis (shipped, non-clinical)
+
+This section describes the fork's only capability that runs an imaging model. It is
+out of scope for the inherited upstream document and is stated here so the product
+spec does not contradict what ships. The authority for wording is `README.md`.
+
+**Intended use.** Research and teaching only: pre-labelling research datasets,
+threshold/ROC teaching, and method-study material. Not a medical device; no
+diagnosis, exclusion, triage or treatment decision for an individual patient.
+
+**Contract.** `POST /api/v1/analyze` takes one image (`dicom`, `png`, `jpeg`, `tiff`;
+≤50 MB) and returns, per finding, an uncalibrated model score, the calibrated
+threshold for that view, a positive flag, a `score_band` (score magnitude only) and
+`validated`. Every response carries `request_id`, `service_version`,
+`thresholds_sha256`, `weights`, a quality score, a service-written coverage note and
+the disclaimer verbatim. `GET /api/v1/capabilities` states the supported modality
+(adult frontal chest radiograph), the classes, and the classes whose operating point
+is unreliable or whose evaluation set has fewer than 20 positives.
+
+**Boundaries that are part of the requirement, not implementation detail.**
+
+1. Frontal only, one image at a time. Lateral, CT, MR and ultrasound are refused by
+   `Modality` (`400 UNSUPPORTED_MODALITY`), not merely discouraged in a prompt.
+2. Thresholds are calibrated per view (AP / PA). When the view is unknown, the
+   stricter of the two applies and the response says so; a rendered answer that omits
+   `thresholds_view` is not reproducible.
+3. Scores are not probabilities (`temperature = 0.0`). No copy may present them as a
+   likelihood of disease; `capabilities.thresholds.probability_calibrated` is `false`
+   for that reason.
+4. Whole-image classification only: no boxes, masks, heat maps or laterality. The
+   coverage note states this on every response.
+5. Evaluation is not held-out: roughly 80% of the 2,581-image evaluation set was in
+   the weights' training data, so `0.8096` is descriptive, not a generalisation
+   estimate. No external multi-site validation, no reader study, no calibration.
+6. Natural-language report generation is disabled by default. It contradicted the
+   classifier in testing (five positive findings, report said "no evidence of
+   pneumonia") and leaked chain-of-thought into the body; `capabilities.report`
+   reports it as unavailable rather than letting a caller trust it.
+
+**Evidence.** Criteria and protocol: `docs/research/2026-11-29-cxr-consistency-validation.md`.
+Results and limits: `docs/research/2026-11-30-cxr-consistency-report.md`.
+
 ## 6. UI design requirements
 
 ### 6.1 Keywords

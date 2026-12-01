@@ -29,6 +29,7 @@
 | 📋 报告规范 | 按 STROBE / CONSORT / CARE / STARD / PRISMA 逐条检查稿件**是否提到**必需项(伦理、知情同意、注册号、置信区间、缺失数据、去标识、流程、不良事件);每条结论标出官方条目号与清单版本,可再要求条目落在 Methods/Results 段 | `check_report.py` 确定性 gate,输出 review 卡片;存在性检查,不是合规结论 |
 | 📄 文档页脚 | 给生成的 docx / xlsx 写入中英双语“科研与教学”声明;已有页脚保留,重复运行不修改文件 | `stamp_office.py` 确定性脚本(需 python-docx / openpyxl,安装包已内置);PDF / pptx / 图像不在范围 |
 | 📊 诊断统计 | 灵敏度 / 特异度 / PPV / NPV + Wilson 95% CI、ROC / AUC(bootstrap CI)、Youden 最佳截断 | `analyze.py`、`diag_stats.py`、`med_figures.py` 已实跑验证 |
+| 🫁 胸片 AI | 正位胸片 → 16 类征象的模型评分、按体位(AP / PA)分别标定的判定阈值、影像质量分;支持 DICOM / PNG / JPEG / TIFF,可批量出 CSV;每次分析带 `request_id`、`service_version`、`thresholds_sha256`,可追溯到是哪套代码与阈值算的 | 独立 HTTP 推理服务(TorchXRayVision `resnet50-res512-all`,ResNet-50 / 512 输入),配 `cxr_analyze` 工具与 `cxr-reading` 技能,`cxr_batch.py` 批量;**非医疗器械,全片分类、不定位** |
 | 🔬 示例项目 | 200 例**模拟**诊断试验数据,跑通「数据 → 统计 → ROC → 报告」 | 可一键安装并实跑 |
 | 🔒 本地优先 | 工作区、会话、溯源日志留在本机;模型可接任意 OpenAI 兼容接口 | —— |
 | 🌐 中文优先 | 简体中文为第一语言,另附 6 种语言 | —— |
@@ -36,6 +37,15 @@
 **"本地优先"的边界**:工作区文件、会话记录、溯源日志都不出本机;但**模型推理经你
 配置的接口出网** —— 发送的内容包括对话、被读取的文件片段,以及(启用浏览器或
 Computer Use 时的)截图。涉及患者数据时请自行评估合规要求,优先使用本地模型。
+
+**胸片能力是唯一带独立模型的一项,边界单独列**(其余能力的边界见文末「尚未完成」):
+
+- 只吃**正位**胸片,一次一张;侧位、CT、MR、超声不适用,服务端按检查类型拒收(`UNSUPPORTED_MODALITY`);
+- 输出是**未校准的模型评分**,不是患病概率。阈值按 AP / PA 分别标定;PNG / JPEG / TIFF 读不出体位,此时取两套中较严的一套;
+- **肺炎与肺水肿**在当前工作点敏感度过低,结果里标 `不可靠`;另有 6 类标 `评估样本不足`(评估集阳性 <20 例);
+- **不定位**:没有框、掩膜或热图;也不能排除 16 类以外的病变(肺栓塞、早期肺癌、间质性肺病早期不在覆盖范围);
+- 没有 held-out 验证:`0.8096` 是这 2,581 张图上的判别力,不是泛化能力;无外部多中心验证、无概率校准、无阅片者研究;
+- **不是医疗器械**,不用于诊断、排除或治疗决策。结果里不带 `request_id` 与 `thresholds_sha256` 的分析,不要当成本工具的输出来引用。
 
 ## 快速开始
 
@@ -89,6 +99,11 @@ pnpm --filter @ai4s/desktop tauri dev
 - 医学图表已覆盖 ROC / 森林图 / KM / Bland–Altman / 2×2 表与 STROBE·PRISMA·CONSORT 流程图,均由 `med_figures.py` 生成(流程图先校验计数,不成立拒绝出图);2×2 表一次画一张,多截断点比较用 `diag_stats.py`
 - 引用核查脚本(`citation_check.py`)只核验 DOI/PMID 是否存在、PubMed 是否记录了撤稿 / 更正 / 关注声明:
   没有 PMID 时输出"撤稿状态未知"而不是"干净",也不判断文献是否支持引用它的论点,不替代全文阅读
+- 胸片模型的**报告生成模块(MedGemma 1.5 4B)默认关闭**:实测会让流畅但相反的文字覆盖分类结论
+  (分类判 5 项阳性、报告写 "no evidence of pneumonia"),并把英文思维链当正文返回,单次耗时从
+  95 ms 涨到 47.9 s;修好之前 `cxr_analyze` 固定传 `with_report=false`,服务端接口也不再对外声称可用
+- 胸片能力的证据都在 `docs/research/`:判据与方案见 `2026-11-29-cxr-consistency-validation.md`,
+  结论与边界见 `2026-11-30-cxr-consistency-report.md`;`0.8096` 不是 held-out 数字,别当泛化指标引用
 - 安装包内置的 Python 只覆盖医学脚本用到的包(清单见 `scripts/dev/python-runtime-requirements.txt`);
   Excel 公式重算 / Office→PDF 仍需 LibreOffice;源码构建需先运行
   `scripts/dev/build-python-runtime.mjs`
