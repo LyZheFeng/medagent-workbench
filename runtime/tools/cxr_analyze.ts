@@ -124,7 +124,7 @@ function toCompact(raw: any): Record<string, unknown> {
     insufficient_sample_classes: raw?.insufficient_sample_classes ?? [],
     coverage_note:
       raw?.coverage?.note ??
-      `仅覆盖 ${nClasses || 16} 类征象；肺栓塞、早期肺癌、间质性肺病早期不在范围内。`,
+      `仅覆盖 ${nClasses || 16} 类征象；肺栓塞、早期肺癌、间质性肺病早期不在范围内；只做全片分类，不提供位置、范围或单双侧判断。`,
     disclaimer:
       raw?.disclaimer ??
       "本结果为人工智能模型输出的概率提示，仅供科研与教学参考，不构成诊断。",
