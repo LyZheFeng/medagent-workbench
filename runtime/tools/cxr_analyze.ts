@@ -166,10 +166,10 @@ async function appendRecord(entry: Record<string, unknown>): Promise<string | nu
 
 export default tool({
   description:
-    "分析一张胸部 X 光正位片，返回模型 18 个输出通道中 16 类有效征象的概率、判定阈值与能力边界。" +
+    "分析一张胸部 X 光正位片，返回模型 18 个输出通道中 16 类有效征象的评分、判定阈值与能力边界。" +
     "仅适用于正位胸片；不适用于侧位片、超声、CT、MRI。" +
     "已知片子是正位（AP）还是后前位（PA）时传 view；用户不知道就用默认 unknown，不要猜。" +
-    "返回值为概率提示，不是诊断——必须按 cxr-reading 技能转述，并原文转达 coverage_note 与 disclaimer。",
+    "评分是未校准的模型输出，不是患病概率，也不是诊断——必须按 cxr-reading 技能转述，并原文转达 coverage_note 与 disclaimer。",
   args: {
     image_path: tool.schema
       .string()
