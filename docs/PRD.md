@@ -282,6 +282,12 @@ is unreliable or whose evaluation set has fewer than 20 positives.
    classifier in testing (five positive findings, report said "no evidence of
    pneumonia") and leaked chain-of-thought into the body; `capabilities.report`
    reports it as unavailable rather than letting a caller trust it.
+7. Lossy compression is reported, not absorbed. A q50 JPEG keeps a good quality
+   score (V-8: all 1,140 of its decision flips came back as 200 responses), so the
+   response carries `compression` -- exact when the header says so (JPEG
+   quantization tables, DICOM transfer syntax), a blockiness heuristic when a PNG
+   was re-encoded -- together with the measured flip rate of the nearest quality
+   bucket. Those numbers must not be compared with the lossless original.
 
 **Evidence.** Criteria and protocol: `docs/research/2026-11-29-cxr-consistency-validation.md`.
 Results and limits: `docs/research/2026-11-30-cxr-consistency-report.md`.
