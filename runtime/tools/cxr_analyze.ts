@@ -115,6 +115,10 @@ function toCompact(raw: any): Record<string, unknown> {
     status: raw?.status ?? "success",
     quality: round(Number(raw?.quality?.score ?? raw?.quality ?? 0)),
     quality_level: raw?.quality?.level ?? null,
+    // Lossy compression is its own axis: a q50 JPEG keeps a good quality score
+    // (V-8: every one of its 1,140 decision flips came back as a 200 with an
+    // acceptable score), so the score cannot carry this.
+    compression: raw?.compression ?? null,
     positives,
     near_threshold: near,
     unreliable_classes: unreliable,
