@@ -206,7 +206,7 @@
     "saving": "저장 중…",
     "remove": "제거",
     "removing": "제거 중…",
-    "connected": "{{classes}}개 클래스 · {{model}} · 임계값 보정됨",
+    "connected": "{{classes}}개 클래스 · {{model}} · 임계값은 체위별, 점수는 미보정",
     "connectedUncalibrated": "{{classes}}개 클래스 · {{model}} · 임계값 미보정",
     "limitations": "적용 범위",
     "note": "주소를 저장하는 것이 동의입니다. 이후 분석마다 해당 이미지가 이 주소로 업로드됩니다. 언어 모델은 확률과 적용 범위만 받고 이미지는 받지 않습니다. 키가 없으면 이미지 도구가 설정되지 않았다고 알립니다.",

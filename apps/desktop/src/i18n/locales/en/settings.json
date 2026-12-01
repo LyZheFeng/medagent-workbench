@@ -207,7 +207,7 @@
     "saving": "Saving…",
     "remove": "Remove",
     "removing": "Removing…",
-    "connected": "{{classes}} classes · {{model}} · thresholds calibrated",
+    "connected": "{{classes}} classes · {{model}} · thresholds set per view, scores not calibrated",
     "connectedUncalibrated": "{{classes}} classes · {{model}} · thresholds not calibrated",
     "limitations": "Limits",
     "note": "Saving the address is the consent: from then on every analysis uploads that image to this address. The language model receives probabilities and limits only, never the image; without a key the image tool reports that it is not configured.",

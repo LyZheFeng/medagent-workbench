@@ -61,7 +61,9 @@ describe("MedicalImagingCard", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Test connection" }));
     expect(
-      await screen.findByText("16 classes · torchxrayvision-resnet50-res512-all · thresholds calibrated"),
+      await screen.findByText(
+        "16 classes · torchxrayvision-resnet50-res512-all · thresholds set per view, scores not calibrated",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText("仅支持正位胸片")).toBeInTheDocument();
     expect(screen.getByText("Limits")).toBeInTheDocument();
@@ -74,7 +76,7 @@ describe("MedicalImagingCard", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Test connection" }));
     expect(await screen.findByText(/Could not reach that address/)).toBeInTheDocument();
-    expect(screen.queryByText(/thresholds calibrated/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/scores not calibrated/)).not.toBeInTheDocument();
   });
 
   it("clears the stored key and the block", async () => {

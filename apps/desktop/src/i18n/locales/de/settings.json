@@ -207,7 +207,7 @@
     "saving": "Wird gespeichert…",
     "remove": "Entfernen",
     "removing": "Wird entfernt…",
-    "connected": "{{classes}} Klassen · {{model}} · Schwellen kalibriert",
+    "connected": "{{classes}} Klassen · {{model}} · Schwellen je Aufnahme, Scores unkalibriert",
     "connectedUncalibrated": "{{classes}} Klassen · {{model}} · Schwellen nicht kalibriert",
     "limitations": "Grenzen",
     "note": "Die Adresse zu speichern ist die Zustimmung: Jede Analyse lädt dieses Bild anschließend an diese Adresse hoch. Das Sprachmodell erhält nur Wahrscheinlichkeiten und Grenzen, nie das Bild; ohne Schlüssel meldet das Bildwerkzeug, dass es nicht konfiguriert ist.",

@@ -206,7 +206,7 @@
     "saving": "保存中…",
     "remove": "移除",
     "removing": "移除中…",
-    "connected": "{{classes}} 类病变 · {{model}} · 阈值已标定",
+    "connected": "{{classes}} 类病变 · {{model}} · 阈值按体位标定，评分未校准",
     "connectedUncalibrated": "{{classes}} 类病变 · {{model}} · 阈值未标定",
     "limitations": "能力边界",
     "note": "保存地址即表示同意：此后每次分析都会把该影像文件上传到此地址。大语言模型只接收概率与边界说明，不接收图像；未填写密钥时，影像分析工具会提示未配置。",

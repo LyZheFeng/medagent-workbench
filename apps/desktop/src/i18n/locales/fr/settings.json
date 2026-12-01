@@ -207,7 +207,7 @@
     "saving": "Enregistrement…",
     "remove": "Supprimer",
     "removing": "Suppression…",
-    "connected": "{{classes}} classes · {{model}} · seuils calibrés",
+    "connected": "{{classes}} classes · {{model}} · seuils par incidence, scores non calibrés",
     "connectedUncalibrated": "{{classes}} classes · {{model}} · seuils non calibrés",
     "limitations": "Limites",
     "note": "Enregistrer l'adresse vaut consentement : chaque analyse enverra ensuite l'image à cette adresse. Le modèle de langage ne reçoit que des probabilités et des limites, jamais l'image ; sans clé, l'outil d'imagerie signale qu'il n'est pas configuré.",

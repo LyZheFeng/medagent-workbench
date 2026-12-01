@@ -207,7 +207,7 @@
     "saving": "Guardando…",
     "remove": "Quitar",
     "removing": "Quitando…",
-    "connected": "{{classes}} clases · {{model}} · umbrales calibrados",
+    "connected": "{{classes}} clases · {{model}} · umbrales por proyección, puntuaciones sin calibrar",
     "connectedUncalibrated": "{{classes}} clases · {{model}} · umbrales sin calibrar",
     "limitations": "Límites",
     "note": "Guardar la dirección es el consentimiento: desde entonces cada análisis sube esa imagen a esta dirección. El modelo de lenguaje solo recibe probabilidades y límites, nunca la imagen; sin clave, la herramienta de imagen avisa de que no está configurada.",
