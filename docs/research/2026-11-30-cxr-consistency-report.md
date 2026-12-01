@@ -1,6 +1,6 @@
 # 胸部 X 光能力一致性验证报告
 
-日期：2026-11-30 · 数据快照：2,581 张（`e1f8cc08…`）· 应用版本：0.8.8 · 服务端提交：`3be12be`
+日期：2026-11-30（V-7 增补 2026-12-01）· 数据快照：2,581 张（`e1f8cc08…`）· 应用版本：0.8.8 · 服务端：0.2.1（V-5/V-6 在 0.2.0 / `3be12be`，V-7 在 `5a84074`）
 
 ## 1. 结论
 
@@ -10,6 +10,13 @@
 - 逐类 AUROC 差：**≤ 6e-5**（13 个阳性数 ≥ 20 的类别）
 - 各体位阈值上的阳性/阴性判定一致率：**99.96%**
 - 与官方实现的 macro AUROC 差：**+0.0000**（0.8096 vs 0.8096），配对 bootstrap CI 含 0（不显著）
+
+**DICOM 链路（V-7）：成立，而且比"成立"更强。** 同一批 2,581 张按 9 种编码写成 DICOM
+（8/16 位 × MONOCHROME1/2 × 有/无 ViewPosition，外加 12 位诊断格），23,229 次上传 0 失败：
+8 个无损格的 L1 四项全过，且逐张与已验证的 PNG 结果**逐值相同**（2,581 × 16 个记录值，
+最大差 0.000000）——换容器不改变答案。12 位诊断格的 L1 也过，它与 PNG 基线的那 0.24%
+线性压暗如实报告、不设闸。这一轮还查出并修掉了服务端两处"DICOM 按图像自身统计量归一化"
+的缺陷（§7）。
 
 **与论文逐类数值的一致性：未成立。** 原因不在实现，在参照值：`app/evaluator.py` 的
 `PAPER_REF` 是 14 个硬编码数字，没有注明论文、表格、权重与切分。因此本报告只声称
@@ -74,6 +81,50 @@ parquet 里的原始字节 → PIL 解码 → 上模型。
 | 判定一致率 | 99.964% |
 | Spearman 最小（诊断用，非判据） | 0.9995（Cardiomegaly）；膈疝 0.982，其概率全部集中在 0.004 以下，IQR 0.0006 |
 
+## 5.1 DICOM 链路（V-7）
+
+判据不变：L1 的四条原样用于每个编码格，`validation/compare.py` 一行未改，每格单独调用一次。
+
+**做法**：从同一份 `convert("L")` 得到的 uint8 像素出发，按格重编码为 DICOM（未压缩、
+`ExplicitVRLittleEndian`、`BitsStored`/光度解释按格设置、ViewPosition 取自 `labels.csv`，
+无体位格不写该字段）。前 8 格是精确可逆的（`257 × 255 = 65535`，8 位值 ×257 在 16 位
+声明量程下与 PNG 完全等价），所以**期望答案已知**：等于 PNG 基线。参考侧是
+`validation/dicom_lib.read_dicom`——按 DICOM 标准独立实现（BitsStored 量程、
+MONOCHROME1 在存储空间反相、modality LUT），不 import `app.*`，否则解码这一段比的是它自己。
+
+| 格 | ≤5e-3 | 最大 \|Δp\| | 13 类 max\|ΔAUC\| | 判定一致率 | 与 PNG 基线 max \|Δp\| |
+|---|---|---|---|---|---|
+| 8b-m2-view | 100% | 3.334e-3 | 6.56e-5 | 99.9637% | 0.000000 |
+| 8b-m2-noview | 100% | 3.334e-3 | 6.56e-5 | 99.9734% | 0.000000 |
+| 8b-m1-view | 100% | 3.334e-3 | 6.56e-5 | 99.9637% | 0.000000 |
+| 8b-m1-noview | 100% | 3.334e-3 | 6.56e-5 | 99.9734% | 0.000000 |
+| 16b-m2-view | 100% | 3.334e-3 | 6.56e-5 | 99.9637% | 0.000000 |
+| 16b-m2-noview | 100% | 3.334e-3 | 6.56e-5 | 99.9734% | 0.000000 |
+| 16b-m1-view | 100% | 3.334e-3 | 6.56e-5 | 99.9637% | 0.000000 |
+| 16b-m1-noview | 100% | 3.334e-3 | 6.56e-5 | 99.9734% | 0.000000 |
+| 12b-m2-view（诊断格） | 100% | 2.763e-3 | 9.08e-5 | 99.9830% | 0.022（mean 5.1e-4，98.96% ≤5e-3） |
+
+**8 个无损格的四项数值完全相同，这不是巧合**：模型输入张量与 PNG 路径逐位相同
+（40 张实测 `max|Δ| = 0.0`），所以剩下的 3.334e-3 全部来自批大小（参考侧 16 / 服务侧 1），
+与 PNG 那一轮的 3.33e-3 是同一个地板。判定一致率分两档（99.9637% / 99.9734%）是因为
+无体位格用的是"两套阈值取严"的 unknown 工作点，比较的是另一组阈值。
+
+**逐值一致的含义**：`workbench_dcm_<cell>.csv` 与 `workbench.csv` 的 2,581 × 16 个记录值
+全部相等。容器（PNG / 8 位 DICOM / 16 位 DICOM / MONOCHROME1）不再是变量。
+
+**12 位诊断格**：`BitsStored=12`、值 ×16，是真实 CR/DX 文件的常见存法。`4095/16 = 255.9375`，
+不等于 255，所以它**不是** 8 位数据的无损映射：模型输入整体压暗 0.37%，
+与 PNG 基线最大差 0.022、mean 5.1e-4、98.96% 落在 5e-3 内；阈值上的翻转数未单独统计，
+因为该格不设闸。该格自身 L1 通过（参考与服务读同一个文件），与 PNG 的差只报告——
+把 12 位原生采集当作"同一张图"来比并不成立。
+
+**不覆盖**：真 12/16 位设备采集的影像、压缩传输语法（JPEG-LS / JPEG2000）、signed 16 位、
+非 1 的 RescaleSlope。前两者需要另一批数据，后两者本次没有构造。
+
+**溯源**：9 个格的 `service_version` 全部为 `0.2.1`，`thresholds_sha256` 全部为
+`855cd4e2…`（阈值文件未动）；有体位格的 `thresholds_view_source` 全部是 `dicom`，
+无体位格全部是 `unknown`（各 2,581/2,581）。
+
 ## 6. L2 结果
 
 | 类别 | n | 工作台 | 参考实现 | 论文参照 | ΔAUC（工作台−参考） |
@@ -119,6 +170,25 @@ macro AUROC：工作台 **0.8096**，参考实现 **0.8096**，论文参照（�
 顺带发现口径不一致：`evaluator.py` 一直喂原始像素，所以历史记录的 0.8096 描述的是官方
 管线，从未描述过线上服务实际输出。
 
+**服务端的 DICOM 分支按图像自身的统计量归一化（V-7 查出，已修）。**
+
+两处，同一个错误：用"这张图碰巧是什么"代替"文件声明了什么"。
+
+| 位置 | 旧做法 | 全量 2,581 张实测 |
+|---|---|---|
+| `classifier._prepare` | 超过 8 位时取 `arr.max()` 当量程 | 915 张（35.5%）的 8 位最大值 <255，存成 16 位后被拉伸到满量程：810 张概率偏移 >5e-3，最大 0.847，**330 处判定翻转** |
+| `preprocess._read_dicom` | MONOCHROME1 用 `arr.max() - arr` 反相 | 反相后得到 `arr - arr.min()`，丢掉黑电平；199 张（7.7%）min>0 中 164 张受影响，最大 0.212，38 处翻转 |
+
+判据层面：若参考侧按文件声明的量程实现（本方案如此，否则参考就不再是独立实现），
+旧规则的 16 位格 L1-a 只有 **89.06%**、MONOCHROME1 格 **98.66%**，都不到 99.9%。
+但这不该只在判据里说——**同一张图换个容器，答案变 0.85、330 个判定翻转**，本身就是缺陷，
+与被废止的 1%–99% 分位拉伸是同一类（那次的代价是 macro AUROC −0.0120）。
+
+修复：`_read_dicom` 返回 `2**BitsStored-1`（经 rescale 折算），MONOCHROME1 在**存储空间**
+反相，`_prepare` 接受这个声明量程，只在拿不到时才退回观测最大值。8 位栅格与 8 位
+MONOCHROME2 DICOM 仍是 255，所以 PNG 链路没动：60 张 960 个记录值逐值复现 `workbench.csv`。
+服务 0.2.0 → 0.2.1，阈值文件未改（`855cd4e2…`），不涉及重标定。修复后的数字见 §5.1。
+
 ## 8. 本报告不能推出什么
 
 - **换医院/换设备/换人群还准不准**：未做外部验证（CheXpert / VinDr / OpenI 都未跑）
@@ -126,6 +196,9 @@ macro AUROC：工作台 **0.8096**，参考实现 **0.8096**，论文参照（�
 - **能否用于诊断**：模型无 NMPA 注册证，本报告不改变这一定位
 - **病灶位置**：模型只做全片分类，无框、无掩膜、无热图
 - **逐类与论文一致**：参照值无出处，且当前样本量下逐类 CI 宽（肺炎 66 例）
+- **DICOM 链路的覆盖范围**：V-7 证明的是同一份像素换容器不改变答案（8/16 位、
+  MONOCHROME1/2、有无 ViewPosition、12 位存储），**不**包括真 12/16 位设备采集、
+  压缩传输语法（JPEG-LS/JPEG2000）、signed 16 位与非 1 的 RescaleSlope
 
 ## 9. 复跑
 
@@ -143,6 +216,20 @@ PYTHONPATH=. ./venv/bin/python validation/http_run.py
     --out validation/compare.json
 ```
 
+V-7（DICOM 链路）：
+
+```bash
+PYTHONPATH=. ./venv/bin/python validation/dicom_selftest.py            # CPU，秒级，先过这关
+CUDA_VISIBLE_DEVICES=2 PYTHONPATH=. ./venv/bin/python validation/dicom_run.py   # 9 格 × 2,581，约 45 min
+PYTHONPATH=. ./venv/bin/python validation/png_regression.py --n 60      # PNG 链路未被改动
+PYTHONPATH=. ./venv/bin/python validation/dicom_identity.py 8b-m2-view --tensors 40
+```
+
+`dicom_run.py` 第一次运行会建 `validation/dicom_cache.npy`（2.6 GB，parquet 只解码一次），
+每格跑完删掉该格的 DICOM 目录（`--keep` 可保留），sha256 清单留在 `manifest_dcm_<cell>.csv`。
+冒烟时 `--limit` 不要小于约 350 张：那样没有任何类别达到 n_pos≥20，`compare.py` 会在打印
+汇总时抛 `TypeError`（判据脚本没有为此改动），用 `--limit 400` 即可。
+
 ## 10. 产物
 
 | 文件 | 内容 |
@@ -154,4 +241,11 @@ PYTHONPATH=. ./venv/bin/python validation/http_run.py
 | `compare.json` | L1/L2 全部数值与逐类明细 |
 | `noise_floor.json` | 批大小导致的数值差异（1.45e-3） |
 | `chain_probe.json` | 30 张图的链路探针 |
+| `dicom_summary.json` | V-7：9 个编码格的 L1 四项、阈值/版本溯源、与 PNG 基线的差 |
+| `reference_dcm_<cell>.csv` / `workbench_dcm_<cell>.csv` | V-7：每格的参考侧与服务侧概率（9 对） |
+| `compare_dcm_<cell>.json` | V-7：每格调一次未改动的 `compare.py` 的原始输出 |
+| `workbench_dcm_requests_<cell>.csv` | V-7：`request_id`、质量分、`thresholds_view`/`_source`、服务版本与阈值 hash |
+| `manifest_dcm_<cell>.csv` | V-7：每张 DICOM 的文件名与 sha256（文件本身跑完即删） |
+| `old_rule_impact.json` | V-7：两处旧规则在全量 2,581 张上的偏移与判定翻转数 |
 | `snapshot.json`、`make_snapshot.py`、`reference_run.py`、`http_run.py`、`compare.py` | 生成以上全部产物的脚本 |
+| `dicom_lib.py`、`dicom_run.py`、`dicom_selftest.py`、`dicom_identity.py`、`dicom_oldrule.py`、`png_regression.py` | V-7 的脚本（均在仓库 `validation/` 下，不依赖个人目录） |
