@@ -288,6 +288,11 @@ is unreliable or whose evaluation set has fewer than 20 positives.
    quantization tables, DICOM transfer syntax), a blockiness heuristic when a PNG
    was re-encoded -- together with the measured flip rate of the nearest quality
    bucket. Those numbers must not be compared with the lossless original.
+8. Signed 16-bit storage is accepted and declared. `PixelRepresentation=1` is
+   normalised by `2**BitsStored-1`, i.e. treated as unsigned, measured 0.520 away
+   from the same film stored unsigned. Rejecting the tag would also refuse
+   legitimate vendor exports, so `pixel_format` states the representation, the
+   response warns, and `capabilities.limitations` lists it.
 
 **Evidence.** Criteria and protocol: `docs/research/2026-11-29-cxr-consistency-validation.md`.
 Results and limits: `docs/research/2026-11-30-cxr-consistency-report.md`.
