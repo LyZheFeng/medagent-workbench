@@ -313,12 +313,19 @@ fn make_link(source: &Path, target: &Path, is_dir: bool) -> std::io::Result<()> 
         if std::os::windows::fs::symlink_dir(source, target).is_ok() {
             return Ok(());
         }
+        // `cmd` parses the mklink arguments itself. A path written with forward
+        // slashes -- legal for std::fs, and what a test or a config file may hand
+        // us -- is cut at the slash: `...\acct/home\projects` arrives as
+        // `home\projects` and mklink answers "The parameter is incorrect" (87).
+        // Normalise to the separators cmd expects. Rust still quotes the argument
+        // if it contains spaces.
+        let native = |p: &Path| p.to_string_lossy().replace('/', "\\");
         let status = crate::runtime::quiet_command("cmd")
             .arg("/C")
             .arg("mklink")
             .arg("/J")
-            .arg(target)
-            .arg(source)
+            .arg(native(target))
+            .arg(native(source))
             .status()?;
         if status.success() {
             Ok(())
@@ -428,6 +435,25 @@ mod tests {
             std::fs::read_to_string(home.join("CLAUDE.md")).unwrap(),
             format!("@{}\n", default.join("CLAUDE.md").display())
         );
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_forward_slash_path_still_links() {
+        // `std::fs` accepts "acct/home" on Windows, but the junction fallback
+        // hands the path to `cmd mklink`, which cut it at the slash and answered
+        // "The parameter is incorrect" -- a silent no-op, because `link()`
+        // deliberately ignores a failed link rather than copying. The test above
+        // happens to build its home path this way; this one says so on purpose.
+        let base = temp();
+        let default = base.join("default");
+        std::fs::create_dir_all(default.join("projects")).unwrap();
+        let home = base.join("acct/home");
+        prepare_from(AgentKind::Claude, &default, &home).unwrap();
+        assert!(std::fs::symlink_metadata(home.join("projects"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
         std::fs::remove_dir_all(&base).unwrap();
     }
 
