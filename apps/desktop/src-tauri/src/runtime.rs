@@ -288,6 +288,26 @@ pub fn clear_medical_service(app: AppHandle) -> Result<(), String> {
     osd_core::runtime::clear_medical_service(&env_of(&app))
 }
 
+// ---- chest CT nodule service ------------------------------------------------
+
+/// Where the CT nodule service is and whether a key is stored.
+#[tauri::command(async)]
+pub fn get_ct_service(app: AppHandle) -> Result<osd_core::runtime::CtService, String> {
+    osd_core::runtime::ct_service(&env_of(&app))
+}
+
+/// Save the address/key and restart the sidecar so `ct_nodule_localize` sees
+/// the new environment. A blank key keeps the stored one.
+#[tauri::command(async)]
+pub fn set_ct_service(app: AppHandle, base_url: String, api_key: String) -> Result<(), String> {
+    osd_core::runtime::set_ct_service(&env_of(&app), base_url, api_key)
+}
+
+#[tauri::command(async)]
+pub fn clear_ct_service(app: AppHandle) -> Result<(), String> {
+    osd_core::runtime::clear_ct_service(&env_of(&app))
+}
+
 #[tauri::command]
 pub fn get_approval_mode(app: AppHandle) -> Result<String, String> {
     osd_core::runtime::get_approval_mode(&env_of(&app))

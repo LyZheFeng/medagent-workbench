@@ -213,6 +213,26 @@
     "note": "Guardar la dirección es el consentimiento: desde entonces cada análisis sube esa imagen a esta dirección. El modelo de lenguaje solo recibe probabilidades y límites, nunca la imagen; sin clave, la herramienta de imagen avisa de que no está configurada.",
     "probeFailed": "No se pudo alcanzar esa dirección"
   },
+  "ct": {
+    "title": "Modelo de nódulos en TC de tórax",
+    "hint": "Dirección del detector de nódulos en TC de tórax. Una vez configurada, el agente puede localizar candidatos a nódulo en un estudio; los archivos de TC solo se envían a esa dirección, nunca al modelo de lenguaje.",
+    "fieldUrl": "Dirección del servicio",
+    "fieldKey": "Clave de API",
+    "keyStored": "Guardada; déjalo vacío para conservarla",
+    "keyHintPlaceholder": "Pega la clave de API",
+    "urlPlaceholder": "http://10.14.6.11:8110",
+    "test": "Probar conexión",
+    "testing": "Probando…",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "remove": "Quitar",
+    "removing": "Quitando…",
+    "connected": "{{task}} · entradas {{formats}} · pesos cargados",
+    "connectedNotReady": "{{task}} · entradas {{formats}} · pesos no cargados",
+    "limitations": "Límites",
+    "note": "Guardar la dirección es el consentimiento: desde entonces cada análisis sube ese estudio de TC a esta dirección. El modelo de lenguaje solo recibe candidatos, puntuaciones y límites, nunca el volumen; sin clave, la herramienta de TC avisa de que no está configurada. Los hallazgos son candidatos para investigación, no un diagnóstico.",
+    "probeFailed": "No se pudo alcanzar esa dirección"
+  },
   "mcp": {
     "title": "Servidores MCP",
     "hint": "Herramientas adicionales para el agente (Model Context Protocol) — p. ej., un MCP de Jupyter o del navegador",

@@ -213,6 +213,26 @@
     "note": "Enregistrer l'adresse vaut consentement : chaque analyse enverra ensuite l'image à cette adresse. Le modèle de langage ne reçoit que des probabilités et des limites, jamais l'image ; sans clé, l'outil d'imagerie signale qu'il n'est pas configuré.",
     "probeFailed": "Adresse injoignable"
   },
+  "ct": {
+    "title": "Modèle de nodules en TDM thoracique",
+    "hint": "Adresse du détecteur de nodules en TDM thoracique. Une fois renseignée, l'agent peut localiser des candidats nodules dans une étude ; les fichiers TDM ne partent que vers cette adresse, jamais vers le modèle de langage.",
+    "fieldUrl": "Adresse du service",
+    "fieldKey": "Clé d'API",
+    "keyStored": "Enregistrée ; laisser vide pour la conserver",
+    "keyHintPlaceholder": "Collez la clé d'API",
+    "urlPlaceholder": "http://10.14.6.11:8110",
+    "test": "Tester la connexion",
+    "testing": "Test en cours…",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "remove": "Supprimer",
+    "removing": "Suppression…",
+    "connected": "{{task}} · entrées {{formats}} · poids chargés",
+    "connectedNotReady": "{{task}} · entrées {{formats}} · poids non chargés",
+    "limitations": "Limites",
+    "note": "Enregistrer l'adresse vaut consentement : chaque analyse enverra ensuite cette étude TDM à cette adresse. Le modèle de langage ne reçoit que des candidats, des scores et des limites, jamais le volume ; sans clé, l'outil TDM signale qu'il n'est pas configuré. Les résultats sont des candidats de recherche, pas un diagnostic.",
+    "probeFailed": "Adresse injoignable"
+  },
   "mcp": {
     "title": "Serveurs MCP",
     "hint": "Outils supplémentaires pour l'agent (Model Context Protocol) — p. ex. un MCP Jupyter ou navigateur",

@@ -278,6 +278,85 @@ pub fn probe_medical_service(base_url: &str) -> Result<MedicalCapabilities, Stri
     })
 }
 
+/// Capabilities of the chest-CT nodule service, as its settings card shows them.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CtCapabilities {
+    /// Task name from `/api/v1/capabilities` (`lung_nodule_detection`).
+    pub task: String,
+    /// Input formats the service accepts (`dicom_zip`, `nifti`).
+    pub input_formats: Vec<String>,
+    pub limitations: Vec<String>,
+    pub disclaimer: String,
+    /// Whether `/api/v1/health` reports the weights are loaded.
+    pub ready: bool,
+}
+
+/// Probe the chest-CT nodule service. The contract's anchor is `modality ==
+/// "chest_ct"` plus a task name, so a chat endpoint on the same port, or the
+/// chest X-ray service, is refused rather than shown as "connected".
+pub fn probe_ct_service(base_url: &str) -> Result<CtCapabilities, String> {
+    let base = base_url.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return Err("Service address is empty".into());
+    }
+    if !(base.starts_with("http://") || base.starts_with("https://")) {
+        return Err("Service address must start with http:// or https://".into());
+    }
+    let client = client(base)?;
+    let caps_body = client
+        .get(format!("{base}/api/v1/capabilities"))
+        .send()
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| format!("could not reach {base}: {e}"))?
+        .text()
+        .map_err(|e| format!("could not read the answer from {base}: {e}"))?;
+    let caps: serde_json::Value = serde_json::from_str(&caps_body).map_err(|e| {
+        format!("{base} did not answer with the CT service contract: {e}")
+    })?;
+
+    if caps.get("modality").and_then(|m| m.as_str()) != Some("chest_ct") {
+        return Err(format!(
+            "{base} answers, but not with the chest-CT contract (no `modality: chest_ct` in /api/v1/capabilities)"
+        ));
+    }
+    let task = caps
+        .get("task")
+        .and_then(|t| t.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    let ready = client
+        .get(format!("{base}/api/v1/health"))
+        .send()
+        .ok()
+        .and_then(|r| r.error_for_status().ok())
+        .and_then(|r| r.text().ok())
+        .and_then(|body| serde_json::from_str::<serde_json::Value>(&body).ok())
+        .and_then(|v| v.get("model_ready").and_then(|m| m.as_bool()))
+        .unwrap_or(false);
+
+    Ok(CtCapabilities {
+        task,
+        input_formats: caps
+            .get("input_formats")
+            .and_then(|i| i.as_array())
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .unwrap_or_default(),
+        limitations: caps
+            .get("limitations")
+            .and_then(|l| l.as_array())
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .unwrap_or_default(),
+        disclaimer: caps
+            .get("disclaimer")
+            .and_then(|d| d.as_str())
+            .unwrap_or("")
+            .to_string(),
+        ready,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -456,6 +535,43 @@ mod tests {
     fn a_medical_service_probe_refuses_non_http_addresses() {
         assert!(probe_medical_service("").is_err());
         assert!(probe_medical_service("file:///etc/passwd").is_err());
+    }
+
+    #[test]
+    fn a_ct_service_probe_reads_task_inputs_and_health() {
+        let (base, _h) = serve(vec![
+            (
+                "/api/v1/capabilities",
+                serde_json::json!({
+                    "modality": "chest_ct",
+                    "task": "lung_nodule_detection",
+                    "input_formats": ["dicom_zip", "nifti"],
+                    "limitations": ["仅支持胸部 CT"],
+                    "disclaimer": "仅供科研参考"
+                })
+                .to_string(),
+            ),
+            (
+                "/api/v1/health",
+                serde_json::json!({"status": "ok", "model_ready": true}).to_string(),
+            ),
+        ]);
+        let caps = probe_ct_service(&format!("{base}/")).unwrap();
+        assert_eq!(caps.task, "lung_nodule_detection");
+        assert_eq!(caps.input_formats, vec!["dicom_zip", "nifti"]);
+        assert!(caps.ready);
+        assert_eq!(caps.limitations, vec!["仅支持胸部 CT"]);
+    }
+
+    #[test]
+    fn the_chest_xray_service_is_not_mistaken_for_the_ct_service() {
+        // Same port shape, different modality: the CT card must refuse it.
+        let (base, _h) = serve(vec![(
+            "/api/v1/capabilities",
+            serde_json::json!({"labels": [{"label": "Effusion"}]}).to_string(),
+        )]);
+        let err = probe_ct_service(&base).unwrap_err();
+        assert!(err.contains("no `modality: chest_ct`"), "{err}");
     }
 }
 

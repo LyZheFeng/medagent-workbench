@@ -213,6 +213,26 @@
     "note": "Die Adresse zu speichern ist die Zustimmung: Jede Analyse lädt dieses Bild anschließend an diese Adresse hoch. Das Sprachmodell erhält nur Wahrscheinlichkeiten und Grenzen, nie das Bild; ohne Schlüssel meldet das Bildwerkzeug, dass es nicht konfiguriert ist.",
     "probeFailed": "Diese Adresse ist nicht erreichbar"
   },
+  "ct": {
+    "title": "CT-Lungenknotenmodell",
+    "hint": "Adresse des Lungenknoten-Detektors für Thorax-CT. Danach kann der Agent Knotenkandidaten in einer Untersuchung lokalisieren; die CT-Dateien gehen nur an diese Adresse, nie an das Sprachmodell.",
+    "fieldUrl": "Dienstadresse",
+    "fieldKey": "API-Schlüssel",
+    "keyStored": "Gespeichert; leer lassen, um ihn zu behalten",
+    "keyHintPlaceholder": "API-Schlüssel einfügen",
+    "urlPlaceholder": "http://10.14.6.11:8110",
+    "test": "Verbindung testen",
+    "testing": "Wird getestet…",
+    "save": "Speichern",
+    "saving": "Wird gespeichert…",
+    "remove": "Entfernen",
+    "removing": "Wird entfernt…",
+    "connected": "{{task}} · Eingaben {{formats}} · Gewichte geladen",
+    "connectedNotReady": "{{task}} · Eingaben {{formats}} · Gewichte nicht geladen",
+    "limitations": "Grenzen",
+    "note": "Die Adresse zu speichern ist die Zustimmung: Jede Analyse lädt diese CT-Untersuchung anschließend an diese Adresse hoch. Das Sprachmodell erhält nur Knotenkandidaten, Scores und Grenzen, nie das Volumen; ohne Schlüssel meldet das CT-Werkzeug, dass es nicht konfiguriert ist. Befunde sind Kandidaten für die Forschung, keine Diagnose.",
+    "probeFailed": "Diese Adresse ist nicht erreichbar"
+  },
   "mcp": {
     "title": "MCP-Server",
     "hint": "Zusätzliche Werkzeuge für den Agenten (Model Context Protocol) — z. B. ein Jupyter- oder Browser-MCP",

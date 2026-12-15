@@ -697,16 +697,23 @@ pub const MEDICAL_URL_VAR: &str = "MEDAGENT_MEDICAL_API_URL";
 /// The variable the same tool reads for the key.
 pub const MEDICAL_KEY_VAR: &str = "MEDAGENT_MEDICAL_API_KEY";
 
+/// Top-level config key for the chest-CT nodule service.
+pub const CT_SECTION: &str = "ct";
+/// Credential-store id for the CT service key.
+pub const CT_KEY_ID: &str = "ct";
+/// The variable `runtime/tools/ct_nodule_localize.ts` reads for the address.
+pub const CT_URL_VAR: &str = "MEDAGENT_CT_API_URL";
+/// The variable the same tool reads for the key.
+pub const CT_KEY_VAR: &str = "MEDAGENT_CT_API_KEY";
+
 /// The configured service address, without a trailing slash.
 pub fn medical_base_url(existing: &str) -> Option<String> {
-    let root = read_config(existing)?;
-    let url = root
-        .get(MEDICAL_SECTION)?
-        .get("baseUrl")?
-        .as_str()?
-        .trim()
-        .trim_end_matches('/');
-    (!url.is_empty()).then(|| url.to_string())
+    section_base_url(existing, MEDICAL_SECTION)
+}
+
+/// The configured chest-CT service address, without a trailing slash.
+pub fn ct_base_url(existing: &str) -> Option<String> {
+    section_base_url(existing, CT_SECTION)
 }
 
 /// `(credential id, env var)` when the config references the medical key.
@@ -714,11 +721,47 @@ pub fn medical_base_url(existing: &str) -> Option<String> {
 /// Shaped like `provider_env_refs` so the sidecar environment builder can treat
 /// both the same way. Empty when the block is absent or holds no reference.
 pub fn medical_env_refs(existing: &str) -> Vec<(String, String)> {
+    section_env_refs(existing, MEDICAL_SECTION, MEDICAL_KEY_ID)
+}
+
+/// Same, for the chest-CT service key.
+pub fn ct_env_refs(existing: &str) -> Vec<(String, String)> {
+    section_env_refs(existing, CT_SECTION, CT_KEY_ID)
+}
+
+/// Write the medical service block. `base_url` loses its trailing slash (the
+/// tool appends `/api/v1/analyze`); `key_ref` is the `{env:…}` placeholder, or
+/// None when no key is stored. Empty address with no key removes the block.
+pub fn merge_medical(
+    existing: &str,
+    base_url: &str,
+    key_ref: Option<&str>,
+) -> Result<String, String> {
+    merge_service_section(existing, MEDICAL_SECTION, base_url, key_ref)
+}
+
+/// Write the chest-CT service block, same contract as `merge_medical`.
+pub fn merge_ct(existing: &str, base_url: &str, key_ref: Option<&str>) -> Result<String, String> {
+    merge_service_section(existing, CT_SECTION, base_url, key_ref)
+}
+
+fn section_base_url(existing: &str, section: &str) -> Option<String> {
+    let root = read_config(existing)?;
+    let url = root
+        .get(section)?
+        .get("baseUrl")?
+        .as_str()?
+        .trim()
+        .trim_end_matches('/');
+    (!url.is_empty()).then(|| url.to_string())
+}
+
+fn section_env_refs(existing: &str, section: &str, key_id: &str) -> Vec<(String, String)> {
     let Some(root) = read_config(existing) else {
         return Vec::new();
     };
     let value = root
-        .get(MEDICAL_SECTION)
+        .get(section)
         .and_then(|m| m.get("apiKey"))
         .and_then(|v| v.as_str())
         .unwrap_or("")
@@ -733,14 +776,12 @@ pub fn medical_env_refs(existing: &str) -> Vec<(String, String)> {
     if var.is_empty() {
         return Vec::new();
     }
-    vec![(MEDICAL_KEY_ID.to_string(), var.to_string())]
+    vec![(key_id.to_string(), var.to_string())]
 }
 
-/// Write the medical service block. `base_url` loses its trailing slash (the
-/// tool appends `/api/v1/analyze`); `key_ref` is the `{env:…}` placeholder, or
-/// None when no key is stored. Empty address with no key removes the block.
-pub fn merge_medical(
+fn merge_service_section(
     existing: &str,
+    section: &str,
     base_url: &str,
     key_ref: Option<&str>,
 ) -> Result<String, String> {
@@ -756,15 +797,15 @@ pub fn merge_medical(
     let obj = root.as_object_mut().unwrap();
 
     if base.is_empty() && key_ref.is_none() {
-        obj.remove(MEDICAL_SECTION);
+        obj.remove(section);
         return serde_json::to_string_pretty(&root).map_err(|e| e.to_string());
     }
 
-    let section = obj.entry(MEDICAL_SECTION).or_insert_with(|| json!({}));
-    if !section.is_object() {
-        *section = json!({});
+    let entry = obj.entry(section).or_insert_with(|| json!({}));
+    if !entry.is_object() {
+        *entry = json!({});
     }
-    let sobj = section.as_object_mut().unwrap();
+    let sobj = entry.as_object_mut().unwrap();
     if base.is_empty() {
         sobj.remove("baseUrl");
     } else {
@@ -1725,6 +1766,33 @@ mod tests {
             )]
         );
         assert!(provider_env_refs("{}").is_empty());
+    }
+
+    #[test]
+    fn the_ct_block_is_independent_of_the_medical_block() {
+        let existing = r#"{"medical":{"baseUrl":"http://h:8000","apiKey":"{env:MEDAGENT_MEDICAL_API_KEY}"}}"#;
+        let out = merge_ct(existing, "http://10.14.6.11:8110/", Some("{env:MEDAGENT_CT_API_KEY}"))
+            .expect("parses");
+        let v: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(
+            v["ct"]["baseUrl"], "http://10.14.6.11:8110",
+            "trailing slash is dropped"
+        );
+        assert_eq!(v["ct"]["apiKey"], "{env:MEDAGENT_CT_API_KEY}");
+        assert_eq!(v["medical"]["baseUrl"], "http://h:8000", "the X-ray block survives");
+        assert_eq!(ct_base_url(&out).as_deref(), Some("http://10.14.6.11:8110"));
+        assert_eq!(
+            ct_env_refs(&out),
+            vec![("ct".to_string(), "MEDAGENT_CT_API_KEY".to_string())]
+        );
+        assert!(medical_base_url(&out).is_some());
+
+        let cleared = merge_ct(&out, "", None).unwrap();
+        let v2: Value = serde_json::from_str(&cleared).unwrap();
+        assert!(v2.get("ct").is_none());
+        assert!(v2.get("medical").is_some());
+        assert!(ct_base_url(&cleared).is_none());
+        assert!(ct_env_refs(&cleared).is_empty());
     }
 
     #[test]

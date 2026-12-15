@@ -4041,6 +4041,46 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// The chest-CT service's address and key reach the sidecar under the names
+    /// `runtime/tools/ct_nodule_localize.ts` reads.
+    #[test]
+    fn the_ct_service_reaches_the_sidecar_environment() {
+        let (env, dir) = temp_env("ct-env");
+        let cfg = super::opencode_config_file(&env).unwrap();
+        fs::create_dir_all(cfg.parent().unwrap()).unwrap();
+        fs::write(
+            &cfg,
+            r#"{"ct":{"baseUrl":"http://10.14.6.11:8110","apiKey":"{env:MEDAGENT_CT_API_KEY}"}}"#,
+        )
+        .unwrap();
+
+        let (pairs, warnings) = super::sidecar_key_env(&env);
+        assert_eq!(
+            pairs
+                .iter()
+                .find(|(k, _)| k == crate::opencode_config::CT_URL_VAR)
+                .map(|(_, v)| v.as_str()),
+            Some("http://10.14.6.11:8110"),
+            "the address is plain config, not a credential"
+        );
+        assert!(
+            pairs
+                .iter()
+                .all(|(k, _)| k != crate::opencode_config::MEDICAL_URL_VAR),
+            "an empty medical block injects nothing: {pairs:?}"
+        );
+        if matches!(crate::secrets::load(crate::opencode_config::CT_KEY_ID), Ok(Some(_))) {
+            assert!(pairs.iter().any(|(k, _)| k == crate::opencode_config::CT_KEY_VAR));
+        } else {
+            assert!(
+                warnings.iter().any(|w| w.contains("ct")),
+                "a reference without a stored key must say so: {warnings:?}"
+            );
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     /// `CONNECTOR_KEY_VARS` is a copy of the frontend catalog; read the real
     /// file so the copy cannot drift and silently stop migrating a connector.
     #[test]
@@ -4589,6 +4629,15 @@ fn sidecar_key_env(env: &Env) -> (Vec<(String, String)>, Vec<String>) {
     for (id, var) in crate::opencode_config::medical_env_refs(&existing) {
         lookup_key(var, &id, &mut out, &mut warnings, &mut seen);
     }
+    // The chest-CT nodule service, same contract, different names.
+    if let Some(url) = crate::opencode_config::ct_base_url(&existing) {
+        if std::env::var_os(crate::opencode_config::CT_URL_VAR).is_none() {
+            out.push((crate::opencode_config::CT_URL_VAR.to_string(), url));
+        }
+    }
+    for (id, var) in crate::opencode_config::ct_env_refs(&existing) {
+        lookup_key(var, &id, &mut out, &mut warnings, &mut seen);
+    }
     (out, warnings)
 }
 
@@ -4714,66 +4763,132 @@ pub fn configure_opencode(
         .unwrap_or_else(|| path.to_string_lossy().to_string()))
 }
 
-// ---- medical imaging service ------------------------------------------------
+// ---- medical imaging services ----------------------------------------------
 
-/// What the settings card shows: where the service is and whether a key is
+/// What a settings card shows: where the service is and whether a key is
 /// stored. The key itself is never returned (AGENTS.md).
 #[derive(Debug, Clone, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub struct MedicalService {
+pub struct ImagingService {
     pub base_url: String,
     pub has_key: bool,
 }
 
-pub fn medical_service(env: &Env) -> Result<MedicalService, String> {
+/// The chest X-ray classifier (`runtime/tools/cxr_analyze.ts`).
+pub type MedicalService = ImagingService;
+/// The chest-CT nodule detector (`runtime/tools/ct_nodule_localize.ts`).
+pub type CtService = ImagingService;
+
+/// The `{env:…}` reference the config stores instead of a key.
+type MergeFn = fn(&str, &str, Option<&str>) -> Result<String, String>;
+
+fn imaging_service(
+    env: &Env,
+    key_id: &str,
+    base_url: fn(&str) -> Option<String>,
+) -> Result<ImagingService, String> {
     let path = effective_config_file(env)?;
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
-    Ok(MedicalService {
-        base_url: crate::opencode_config::medical_base_url(&existing).unwrap_or_default(),
-        has_key: matches!(
-            crate::secrets::load(crate::opencode_config::MEDICAL_KEY_ID),
-            Ok(Some(_))
-        ),
+    Ok(ImagingService {
+        base_url: base_url(&existing).unwrap_or_default(),
+        has_key: matches!(crate::secrets::load(key_id), Ok(Some(_))),
     })
 }
 
-/// Save the medical service address/key and restart the sidecar so the tool
-/// sees the new environment. A blank key keeps the stored one — the form never
-/// shows it, so blank cannot mean "delete".
-pub fn set_medical_service(env: &Env, base_url: String, api_key: String) -> Result<(), String> {
+/// Save an imaging service address/key and restart the sidecar so the tool sees
+/// the new environment. A blank key keeps the stored one — the form never shows
+/// it, so blank cannot mean "delete".
+fn set_imaging_service(
+    env: &Env,
+    key_id: &str,
+    key_var: &str,
+    merge: MergeFn,
+    base_url: String,
+    api_key: String,
+) -> Result<(), String> {
     let base = base_url.trim().trim_end_matches('/').to_string();
     if !base.is_empty() && !(base.starts_with("http://") || base.starts_with("https://")) {
         return Err("the service address must start with http:// or https://".into());
     }
     let key = api_key.trim();
     if !key.is_empty() {
-        crate::secrets::store(crate::opencode_config::MEDICAL_KEY_ID, key)?;
+        crate::secrets::store(key_id, key)?;
     }
-    let has_key = !key.is_empty()
-        || matches!(
-            crate::secrets::load(crate::opencode_config::MEDICAL_KEY_ID),
-            Ok(Some(_))
-        );
-    let key_ref = has_key.then(|| format!("{{env:{}}}", crate::opencode_config::MEDICAL_KEY_VAR));
+    let has_key = !key.is_empty() || matches!(crate::secrets::load(key_id), Ok(Some(_)));
+    let key_ref = has_key.then(|| format!("{{env:{key_var}}}"));
     let path = effective_config_file(env)?;
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
-    let updated = crate::opencode_config::merge_medical(&existing, &base, key_ref.as_deref())?;
+    let updated = merge(&existing, &base, key_ref.as_deref())?;
     write_atomic(&path, &updated)?;
     tighten_private(&path);
     restart_sidecar_if_running(env)?;
     Ok(())
 }
 
-/// Forget the medical service: drop the stored key and the config block.
-pub fn clear_medical_service(env: &Env) -> Result<(), String> {
-    crate::secrets::forget(crate::opencode_config::MEDICAL_KEY_ID)?;
+/// Forget an imaging service: drop the stored key and the config block.
+fn clear_imaging_service(env: &Env, key_id: &str, merge: MergeFn) -> Result<(), String> {
+    crate::secrets::forget(key_id)?;
     let path = effective_config_file(env)?;
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
-    let updated = crate::opencode_config::merge_medical(&existing, "", None)?;
+    let updated = merge(&existing, "", None)?;
     write_atomic(&path, &updated)?;
     tighten_private(&path);
     restart_sidecar_if_running(env)?;
     Ok(())
+}
+
+pub fn medical_service(env: &Env) -> Result<MedicalService, String> {
+    imaging_service(
+        env,
+        crate::opencode_config::MEDICAL_KEY_ID,
+        crate::opencode_config::medical_base_url,
+    )
+}
+
+pub fn set_medical_service(env: &Env, base_url: String, api_key: String) -> Result<(), String> {
+    set_imaging_service(
+        env,
+        crate::opencode_config::MEDICAL_KEY_ID,
+        crate::opencode_config::MEDICAL_KEY_VAR,
+        crate::opencode_config::merge_medical,
+        base_url,
+        api_key,
+    )
+}
+
+pub fn clear_medical_service(env: &Env) -> Result<(), String> {
+    clear_imaging_service(
+        env,
+        crate::opencode_config::MEDICAL_KEY_ID,
+        crate::opencode_config::merge_medical,
+    )
+}
+
+pub fn ct_service(env: &Env) -> Result<CtService, String> {
+    imaging_service(
+        env,
+        crate::opencode_config::CT_KEY_ID,
+        crate::opencode_config::ct_base_url,
+    )
+}
+
+pub fn set_ct_service(env: &Env, base_url: String, api_key: String) -> Result<(), String> {
+    set_imaging_service(
+        env,
+        crate::opencode_config::CT_KEY_ID,
+        crate::opencode_config::CT_KEY_VAR,
+        crate::opencode_config::merge_ct,
+        base_url,
+        api_key,
+    )
+}
+
+pub fn clear_ct_service(env: &Env) -> Result<(), String> {
+    clear_imaging_service(
+        env,
+        crate::opencode_config::CT_KEY_ID,
+        crate::opencode_config::merge_ct,
+    )
 }
 
 /// Which providers this machine has credentials for: the ones written into the

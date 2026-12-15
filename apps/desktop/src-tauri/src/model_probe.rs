@@ -29,6 +29,18 @@ pub async fn probe_medical_service(
     .map_err(|e| format!("medical service probe failed: {e}"))?
 }
 
+/// Same, for the chest-CT nodule service.
+#[tauri::command]
+pub async fn probe_ct_service(
+    base_url: String,
+) -> Result<osd_core::model_probe::CtCapabilities, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        osd_core::model_probe::probe_ct_service(&base_url)
+    })
+    .await
+    .map_err(|e| format!("CT service probe failed: {e}"))?
+}
+
 // The model catalog: status is a cheap local read; refresh downloads (up to
 // two minutes); apply may restart the runtime. All off the UI thread.
 use osd_core::model_catalog::{ApplyOutcome, CatalogStatus};

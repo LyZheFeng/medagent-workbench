@@ -83,6 +83,7 @@ import { ModelBrowser } from "@/components/settings/ModelBrowser";
 import { fallbackDefaultModel, flattenModelOptions } from "@/components/settings/modelCatalog";
 import { ProviderManagerCard } from "@/components/settings/ProviderManagerCard";
 import { MedicalImagingCard } from "@/components/settings/MedicalImagingCard";
+import { CtImagingCard } from "@/components/settings/CtImagingCard";
 import { AgentModelsCard } from "@/components/settings/AgentModelsCard";
 import { MemoryCard } from "@/components/settings/MemoryCard";
 import { Row, Section, Switch } from "@/components/settings/Section";
@@ -1590,6 +1591,11 @@ function SettingsPageContent() {
              Separate from the providers above: those supply the model that
              writes the answer, this one reads the film. */}
         {section === "agents" && isTauri && <MedicalImagingCard />}
+
+        {/* ---- Chest CT: a third model service ----
+             Same shape, different task: it finds and locates nodules in a
+             volume, so it gets its own address and key. */}
+        {section === "agents" && isTauri && <CtImagingCard />}
 
         {/* ---- One model per agent (a fast reviewer, a strong main agent) ----
              After Providers on purpose: those supply the models these rows pick

@@ -1415,3 +1415,52 @@ export async function probeMedicalService(baseUrl: string): Promise<MedicalCapab
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<MedicalCapabilities>("probe_medical_service", { baseUrl });
 }
+
+/** What the chest-CT card shows. The key itself is never returned. */
+export interface CtServiceInfo {
+  baseUrl: string;
+  hasKey: boolean;
+}
+
+/** What the chest-CT nodule service says it can do (`GET /api/v1/capabilities`). */
+export interface CtCapabilities {
+  task: string;
+  inputFormats: string[];
+  limitations: string[];
+  disclaimer: string;
+  ready: boolean;
+}
+
+export async function getCtService(): Promise<CtServiceInfo> {
+  if (!isTauri) return { baseUrl: "", hasKey: false };
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<CtServiceInfo>("get_ct_service");
+}
+
+/**
+ * Save the chest-CT service address and key. The key goes to the OS credential
+ * store; the config only keeps `{env:MEDAGENT_CT_API_KEY}`. An empty key keeps
+ * the one already stored. Restarts the sidecar so `ct_nodule_localize` sees it.
+ */
+export async function setCtService(baseUrl: string, apiKey: string): Promise<void> {
+  if (!isTauri) throw new Error("saving the CT service needs the desktop app");
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("set_ct_service", { baseUrl, apiKey });
+}
+
+/** Drop the stored key and the config block. */
+export async function clearCtService(): Promise<void> {
+  if (!isTauri) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("clear_ct_service");
+}
+
+/**
+ * Ask the chest-CT service what it supports. Runs in Rust because the
+ * webview's `fetch` is subject to CORS, which the service does not enable.
+ */
+export async function probeCtService(baseUrl: string): Promise<CtCapabilities> {
+  if (!isTauri) throw new Error("probing the CT service needs the desktop app");
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<CtCapabilities>("probe_ct_service", { baseUrl });
+}

@@ -30,6 +30,7 @@
 | 📄 文档页脚 | 给生成的 docx / xlsx 写入中英双语“科研与教学”声明;已有页脚保留,重复运行不修改文件 | `stamp_office.py` 确定性脚本(需 python-docx / openpyxl,安装包已内置);PDF / pptx / 图像不在范围 |
 | 📊 诊断统计 | 灵敏度 / 特异度 / PPV / NPV + Wilson 95% CI、ROC / AUC(bootstrap CI)、Youden 最佳截断 | `analyze.py`、`diag_stats.py`、`med_figures.py` 已实跑验证 |
 | 🫁 胸片 AI | 正位胸片 → 16 类征象的模型评分、按体位(AP / PA)分别标定的判定阈值、影像质量分;支持 DICOM / PNG / JPEG / TIFF,可批量出 CSV;每次分析带 `request_id`、`service_version`、`thresholds_sha256`,可追溯到是哪套代码与阈值算的 | 独立 HTTP 推理服务(TorchXRayVision `resnet50-res512-all`,ResNet-50 / 512 输入),配 `cxr_analyze` 工具与 `cxr-reading` 技能,`cxr_batch.py` 批量;**非医疗器械,全片分类、不定位** |
+| 🫁 CT 肺结节 | 胸部 CT(DICOM 序列 zip / NIfTI)→ 结节候选:切片号、直径、2D / 3D 框、模型分数,并写出带框切片 PNG | 独立 HTTP 服务(MONAI `lung_nodule_ct_detection`,3D RetinaNet,LUNA16 预训练),配 `ct_nodule_localize` 工具与 `ct-nodule-reading` 技能;**非医疗器械,只做结节候选,不判断良恶性、不做肺叶定位** |
 | 🔬 示例项目 | 200 例**模拟**诊断试验数据,跑通「数据 → 统计 → ROC → 报告」 | 可一键安装并实跑 |
 | 🔒 本地优先 | 工作区、会话、溯源日志留在本机;模型可接任意 OpenAI 兼容接口 | —— |
 | 🌐 中文优先 | 简体中文为第一语言,另附 6 种语言 | —— |
@@ -38,7 +39,7 @@
 配置的接口出网** —— 发送的内容包括对话、被读取的文件片段,以及(启用浏览器或
 Computer Use 时的)截图。涉及患者数据时请自行评估合规要求,优先使用本地模型。
 
-**胸片能力是唯一带独立模型的一项,边界单独列**(其余能力的边界见文末「尚未完成」):
+**胸片与 CT 肺结节是两项带独立模型的能力,边界分别列**(其余能力的边界见文末「尚未完成」):
 
 - 只吃**正位**胸片,一次一张;侧位、CT、MR、超声不适用,服务端按检查类型拒收(`UNSUPPORTED_MODALITY`);
 - 输出是**未校准的模型评分**,不是患病概率。阈值按 AP / PA 分别标定;PNG / JPEG / TIFF 读不出体位,此时取两套中较严的一套;
@@ -50,6 +51,13 @@ Computer Use 时的)截图。涉及患者数据时请自行评估合规要求,�
 - **不是医疗器械**,不用于诊断、排除或治疗决策。结果里不带 `request_id` 与 `thresholds_sha256` 的分析,不要当成本工具的输出来引用。
 
 以上每条结论的依据、复跑方式与**已知失败清单**见 [`docs/cxr-brief.md`](./docs/cxr-brief.md)(2 页);原始数据与判据见 `docs/research/`。
+
+**CT 肺结节能力也单独列边界**:
+
+- 只吃**胸部 CT**(DICOM 序列 zip 或 NIfTI),一次一个序列;非 CT 序列按 `Modality` 拒收,胸片请走上面的胸片能力;
+- 输出是**结节候选**,分数不是概率,更不是恶性概率;`<3 mm` 小结节、纯磨玻璃结节、弥漫性病变未验证;
+- 只给**切片号与图像坐标**,不提供肺叶 / 肺段定位;没有外部多中心验证,不用于筛查、诊断或随访决策;
+- 已在 LUNA16 subset8(88 例 / 118 个结节)上评测:阈值 0.5 时结节敏感度 94.1%、2.82 假阳性/例;这不是官方 FROC,完整验证集尚未跑。服务与评测脚本在独立目录 `ct-nodule-service`,与工作台分开部署、不随安装包分发。
 
 ## 快速开始
 
